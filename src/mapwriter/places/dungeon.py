@@ -377,8 +377,8 @@ def _bones(f):
 def _statue(f):
     """A statue on its plinth, two squares across, against a wall or in a corner."""
     return f.against("statue", 2, 2) or f.corner("statue")
-CLUTTER = {"crypt": ["bones", "stone rubble", "bones"], "prison": ["bones", "sack", "barrel"],
-           "mine": ["stone rubble", "rock", "crate", "stone rubble"], "dungeon": ["stone rubble", "bones", "crate", "barrel"]}
+CLUTTER = {"crypt": ["bones", "grey stone rubble", "bones"], "prison": ["bones", "sack", "barrel"],
+           "mine": ["stone rubble", "rock", "crate", "stone rubble"], "dungeon": ["grey stone rubble", "bones", "crate", "barrel"]}
 
 
 # ---------------------------------------------------------------- the generator
@@ -592,7 +592,8 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
             _furnish(theme, kinds_[i], f, rnd, len(sq))
             if RUBBLE[theme]:
                 for _ in range(len(sq) // RUBBLE[theme]):
-                    if f.corner("stone rubble") is None and f.against("stone rubble") is None:
+                    rub = "stone rubble" if theme == "mine" else "grey stone rubble"
+                    if f.corner(rub) is None and f.against(rub) is None:
                         break
             # big rooms that came out bare get some of the theme's clutter by the walls
             want = len(sq) // 12 - len(f.props)
