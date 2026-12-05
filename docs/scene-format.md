@@ -22,7 +22,7 @@ A scene file is YAML. All positions and sizes are in grid squares (5 ft each). `
 | `props` | Furniture and other things | none |
 | `lights` | Light sources (candles and lanterns in `props` add their own) | none |
 | `notes` | Numbered notes for the GM key | none |
-| `lighting` | `{ versions: [day, night], day: { ambient }, night: { ambient } }` | day and night |
+| `lighting` | `{ versions: [day, night], day: { ambient }, night: { ambient } }`. Extra versions such as `sunset` take an `ambient` the same way; without one they are neutral grey | day and night |
 
 ## Shapes
 
