@@ -17,7 +17,9 @@ A scene asks for things in plain words (`oak tree`, `dirt path`, `crate`). The l
 
 - files named for the thing itself (`Dirt_A_01` for `dirt`, not `Stone_Floor_Dirt`), and whole items over lids, parts and ready-made arrangements;
 - plain versions over seasonal or special ones: a `tree` is not a Christmas tree, an autumn-red tree or a Feywild bush unless the scene says so (`christmas tree`, `red tree`), and plants come green unless a colour is named;
-- for a floor, the ground rather than the route: `dirt path` and `dirt road` look for dirt, so FA's `*_Path` strips are not used as paths.
+- for a floor, the ground rather than the route: `dirt path` and `dirt road` look for dirt, so FA's `*_Path` strips are not used as paths;
+- sound, ordinary versions over wrecked, grim or look-alike ones: `walnut planks` is not a derelict floor with holes and moss, `barrel` is not a barrel of gunpowder or a torture barrel, `cauldron` is not an alchemy set, `bed` is not a bare mattress, `plant` is not moss, and `stone tiles` are not lava. Ask for them by name (`tnt barrel`, `mossy planks`) and they come back;
+- for light sources, the lit version: a `fireplace` has a fire in it unless the scene asks for an `unlit fireplace`.
 
 Scatter rules choose one family of art (all of `Tree_Green_*`, say) and vary the copies inside it, so a wood doesn't mix summer and autumn trees. Flowers may mix colours. When a copy is too big to fit anywhere, the next size down from the same pack is tried (a smaller tree).
 
@@ -77,9 +79,24 @@ tags:                       # extra words for files whose path contains the key
 kinds:                      # force a kind for matching paths
   Rug_Square: floor
 skip: [Previews, Old]       # leave out files whose path contains any of these
+style: fa                   # a style family name: a scene's style: { pack: fa } keeps to these packs
+rank: 10                    # packs supply art in rank order, lowest first (default 50)
+fill_in: true               # only fill gaps the other packs leave (the same as rank: 90)
 ```
 
 A sub-folder with its own `mapwriter-pack.yaml` is a pack of its own, even inside another pack's folder.
+
+### Settings for whole folders
+
+When one folder holds several packs, you can set `style`, `rank` and `fill_in` for each sub-folder from a single `mapwriter-pack.yaml` at the top, without touching the packs themselves. Each key under `packs:` matches any sub-folder whose name contains it:
+
+```yaml
+packs:
+  Forgotten Adventures: { style: fa, rank: 10 }
+  2-Minute Tabletop: { style: 2mt, fill_in: true }
+```
+
+Index the folder with `--packs`. `mapwriter index` then lists the packs in the order they supply art, with their style and whether they only fill in. Without any settings the biggest pack goes first, not whichever folder name sorts first.
 
 ## tags.yaml
 
@@ -90,7 +107,12 @@ Display_Case_Top: [counter, shop]
 Wiwo_Hutch: [cage, rabbit]
 kinds:
   Grates/: overlay
+packs:                      # pack settings for every file under a matching folder or pack name
+  2-Minute Tabletop: { style: 2mt, fill_in: true }
+  Forgotten Adventures/Tokens: { rank: 95 }
 ```
+
+A `packs:` key matches a pack's name or any part of the folder path to its files, so you can tag a whole folder (and everything in it) with a style family or push it to the back.
 
 ## The asset browser
 
@@ -110,7 +132,7 @@ Thumbnails are made once and only remade when a file changes. For a very large l
 
 Packs by different artists look different: one outlines everything in heavy black ink, another has soft colour and baked-in shadows. Once pictures are measured (`mapwriter look`), MapWriter keeps a style profile for each pack (black ink, colour strength, brightness, soft shadow) and `mapwriter look` prints them.
 
-- **The map's main style** is the first pack listed in the index, or the pack named by `style: { pack: ... }` in the scene.
+- **The map's main style** is the first pack in the index (by `rank`, then as listed), or the pack or style family named by `style: { pack: ... }` in the scene. With `style: { pack: fa }`, every pack tagged `style: fa` comes before any other, so a map sticks to one artist and only borrows what that family lacks.
 - **Missing art comes from the nearest style.** The main pack still supplies everything it has. When it has nothing for a word, the pack whose style is closest to the main one's goes next, rather than simply the next pack listed.
 - **A warning when styles clash.** If a map ends up with art in clearly different styles, `check` and `render` say which packs and how they differ.
 - **`style: { match: true }`** grades art from other packs towards the main style when painting: colour strength (0.55 to 1.6 times) and brightness (0.7 to 1.3 times) move towards the main pack's, and when the main pack outlines its art in black and the other does not, a dark outline is drawn just inside the edge. Transparency is untouched.
@@ -123,7 +145,7 @@ style: { walls: stone wall, pack: Forgotten Adventures, match: true }
 
 Index several folders into one file, or pass several `-i` indexes. If one folder holds several packs side by side (say a Forgotten Adventures folder next to a 2-Minute Tabletop one), index it with `--packs` so each top-level sub-folder counts as its own pack, or put a `mapwriter-pack.yaml` in each. Otherwise they share one style, and style matching cannot tell them apart; `mapwriter look` warns when a pack's folders look like different artists.
 
-Finished maps kept among your art (pictures with no size in their name and at least 20 squares each way) are filed as kind `map`, and demo or preview sheets as `sheet`, so neither is ever picked as a prop or floor. The first pack listed that has the thing itself supplies it, so put your main pack first and the starter pack last as a fallback. For example, with Forgotten Adventures Core first, trees and crates come from FA, and market stalls (which Core lacks) come from the starter pack. With pictures measured, packs after the first are tried in order of how close their style is to the first pack's (see Mixing packs).
+Finished maps kept among your art (pictures with no size in their name and at least 20 squares each way, or any picture in a folder that also holds a `.dd2vtt`, `.uvtt`, `.df2vtt` or `.dd` file) are filed as kind `map`, and demo or preview sheets, plus MapWriter's own `-key`, `-check`, `-sketch` and `-options` images, as `sheet`, so none is ever picked as a prop or floor. The first pack listed that has the thing itself supplies it, so put your main pack first and the starter pack last as a fallback. For example, with Forgotten Adventures Core first, trees and crates come from FA, and market stalls (which Core lacks) come from the starter pack. With pictures measured, packs after the first are tried in order of how close their style is to the first pack's (see Mixing packs).
 
 ## Licences
 

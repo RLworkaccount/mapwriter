@@ -27,6 +27,19 @@ PART_WORDS = {"adornment", "part", "broken", "piece", "overlay", "top", "base", 
 THEME_WORDS = {"christmas", "christma", "holiday", "halloween", "feywild", "multicolor", "volcanic", "underdark", "astral",
                "horror", "ceremorph", "drow", "industrial", "fallen", "bare", "dead", "burnt", "ruined", "snow",
                "snowy", "frozen", "icy", "winter", "autumn", "grave", "burial", "ore", "pumpkin"}
+# Worn, wrecked or grim versions of ordinary things, and things easily mistaken for them:
+# 'walnut planks' should not be a floor with holes in it, 'barrel' not a barrel of
+# gunpowder, 'bed' not a bare mattress, 'plant' not a patch of moss. They lose points
+# unless the scene asks for them.
+OFF_WORDS = {"broken", "damaged", "derelict", "ruin", "ruins", "wrecked", "destroyed", "rotten", "rotting", "decayed",
+             "abandoned", "hole", "holes", "holed", "moss", "mossy", "overgrown", "scorched", "charred", "burned",
+             "scorch", "blood", "bloody", "gore", "torture", "tnt", "gunpowder", "explosive", "explosives", "bomb",
+             "alchemy", "alchemical", "alchemist", "potion", "mattress", "bedroll", "lava", "magma", "molten",
+             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested"}
+# Light sources look best lit: a fireplace with a fire in it, not a cold grate.
+LIT_WORDS = {"lit", "fire", "burning", "flame", "flames", "flaming", "glow", "glowing"}
+UNLIT_WORDS = {"unlit", "cold", "empty", "extinguished", "off", "out"}
+
 # Words for art drawn in or beside water (a rock with foam and ripples round it, a reed in a
 # pool). On dry ground that ring of white water looks wrong, so these lose points unless asked for.
 WET_WORDS = {"water", "river", "stream", "lake", "pond", "sea", "shore", "shoreline", "coast", "coastal", "splash",
@@ -56,6 +69,8 @@ class Asset:
     extra_tags: list[str] = field(default_factory=list)
     credit: str | None = None     # the pack's credit line, from mapwriter-pack.yaml
     look: dict | None = None      # what the picture looks like (assets/look.py), if measured
+    rank: float = 50.0            # pack order: lower supplies art first (mapwriter-pack.yaml rank, fill_in)
+    style: str | None = None      # the pack's style family, such as fa or 2mt (mapwriter-pack.yaml style)
     guessed: list[str] = field(default_factory=list)   # words guessed from the picture, for vague names
 
     @property
@@ -144,11 +159,62 @@ def scan(root: str | os.PathLike, pack: str | None = None, read_sizes: bool = Tr
             sizes = list(ex.map(_image_size, (full for _rel, full in found), chunksize=64))
     credit = man.get("credit")
     out = [describe(rel, pack, str(root), ppsq, overrides, kinds, px=px) for (rel, _full), px in zip(found, sizes)]
+    map_dirs = _finished_map_folders(root, [rel for rel, _ in found])
     for a in out:
         a.credit = credit
+        if os.path.dirname(a.rel) in map_dirs:
+            a.kind = "map"
+        elif MAPWRITER_OUTPUT.search(os.path.basename(a.rel)):
+            a.kind = "sheet"
+    pack_settings(out, man)
+    subs = []
     for sub in subpacks:
-        out += scan(sub, read_sizes=read_sizes, workers=workers)
+        got = scan(sub, read_sizes=read_sizes, workers=workers)
+        # settings for a whole sub-folder, from this folder's mapwriter-pack.yaml (packs:)
+        for pattern, settings in (man.get("packs") or {}).items():
+            if str(pattern).lower() in sub.name.lower():
+                pack_settings(got, settings or {})
+        subs.append(got)
+    # Sub-folders taken as packs side by side (--packs) come biggest first: the big main
+    # collection, not whichever folder name sorts first, sets the style.
+    subs.sort(key=lambda g: (min((a.rank for a in g), default=50.0), -len(g)))
+    for got in subs:
+        out += got
     return out
+
+
+# MapWriter's own outputs: a GM key, a check image or a sketch next to a finished map.
+MAPWRITER_OUTPUT = re.compile(r"-(key|check|sketch|options)\.(jpe?g|png|webp)$", re.I)
+MAP_FILES = (".dd2vtt", ".uvtt", ".df2vtt", ".dd", ".json")
+
+
+def _finished_map_folders(root: Path, rels: list[str]) -> set[str]:
+    """Folders (relative to root) that hold finished maps: a Foundry or Dungeondraft file
+    sits beside the pictures. Their pictures are maps, not pieces to build with."""
+    out = set()
+    for d in {os.path.dirname(r) for r in rels}:
+        try:
+            names = os.listdir(root / d) if d else os.listdir(root)
+        except OSError:
+            continue
+        if any(n.lower().endswith(MAP_FILES[:4]) for n in names):
+            out.add(d)
+    return out
+
+
+def pack_settings(assets: list["Asset"], settings: dict):
+    """Pack settings from a mapwriter-pack.yaml or a tags.yaml packs: entry:
+    rank (lower supplies art first), fill_in (only fills gaps), style (a family name) and name."""
+    if not isinstance(settings, dict):
+        return
+    rank = settings.get("rank")
+    if settings.get("fill_in") or settings.get("fill-in"):
+        rank = 90 if rank is None else rank
+    for a in assets:
+        if rank is not None:
+            a.rank = float(rank)
+        if settings.get("style"):
+            a.style = str(settings["style"]).lower()
 
 
 DPI_RE = re.compile(r"(\d{2,3})\s*dpi", re.I)
@@ -286,6 +352,17 @@ class Index:
         self._by_kind = {}
         from .style import profile
         self.pack_order = list(dict.fromkeys(a.pack for a in self.assets))
+        best = {}
+        for a in self.assets:
+            best[a.pack] = min(best.get(a.pack, a.rank), a.rank)
+        listed = {p: i for i, p in enumerate(self.pack_order)}
+        self.pack_order.sort(key=lambda p: (best[p], listed[p]))
+        self.families = {}
+        for a in self.assets:
+            if a.style:
+                self.families.setdefault(a.style, [])
+                if a.pack not in self.families[a.style]:
+                    self.families[a.style].append(a.pack)
         by_pack: dict[str, list[Asset]] = {}
         for a in self.assets:
             by_pack.setdefault(a.pack, []).append(a)
@@ -345,6 +422,12 @@ class Index:
         """Apply a user's tags.yaml: {pattern: [tags]} and optional kinds: {pattern: kind}."""
         data = yaml.safe_load(Path(tags_file).read_text(encoding="utf-8")) or {}
         kinds = data.pop("kinds", {}) or {}
+        packs = data.pop("packs", {}) or {}
+        for pattern, settings in packs.items():
+            # a pack's name, or any folder on the way to its files
+            pat = str(pattern).lower().replace("\\", "/")
+            hit = [a for a in self.assets if pat == a.pack.lower() or pat in (a.root + "/" + a.rel).lower().replace("\\", "/")]
+            pack_settings(hit, settings or {})
         for a in self.assets:
             for pattern, tags in data.items():
                 if pattern.lower() in a.rel.lower():
@@ -425,10 +508,26 @@ class Index:
     # ---------- styles ----------
     @property
     def main(self) -> str | None:
-        """The pack whose style the map keeps to: the scene's choice, else the first pack listed."""
+        """The pack whose style the map keeps to: the scene's choice (a pack or a style
+        family), else the first pack by rank and then as listed."""
         if self.main_pack and self.main_pack in self.styles:
             return self.main_pack
+        fam = self.family(self.main_pack)
+        if fam:
+            return min(fam, key=self.pack_order.index)
         return self.pack_order[0] if self.pack_order else None
+
+    def family(self, name: str | None) -> list[str]:
+        """Packs in a style family, matched without regard to case."""
+        if not name:
+            return []
+        for k, v in getattr(self, "families", {}).items():
+            if k == str(name).lower():
+                return v
+        return []
+
+    def knows_style(self, name: str) -> bool:
+        return name in self.styles or bool(self.family(name))
 
     def pack_rank(self) -> dict[str, float]:
         """Order in which packs supply art: the main pack first, then packs by how close
@@ -438,11 +537,20 @@ class Index:
         listed = {p: i for i, p in enumerate(self.pack_order)}
         target = self.styles.get(main) if main else None
 
+        fam = set(self.family(self.main_pack)) or ({p for ps in getattr(self, "families", {}).values() if main in ps
+                                                     for p in ps})
+        best = {}
+        for a in self.assets:
+            best[a.pack] = min(best.get(a.pack, a.rank), a.rank)
+
         def key(p):
+            # the main pack, its style family, then packs by rank, then by how alike they look
             if p == main:
-                return (0, 0.0, listed[p])
+                return (0, 0, 0.0, listed[p])
+            if p in fam:
+                return (1, best.get(p, 50), 0.0, listed[p])
             g = gap(self.styles.get(p), target)
-            return (1, g if g is not None else 1e6, listed[p])
+            return (2, best.get(p, 50), g if g is not None else 1e6, listed[p])
         return {p: i for i, p in enumerate(sorted(self.pack_order, key=key))}
 
     def style_gap(self, pack: str) -> float | None:
@@ -535,6 +643,14 @@ class Index:
             elif size_word and a.footprint:
                 area = a.footprint[0] * a.footprint[1]
                 s += min(3.0, 0.5 * area) if size_word > 0 else (2.0 if area == 1 else -0.5 * area)
+            off = (aw & OFF_WORDS) - asked
+            if off:
+                s -= 4
+            if head_opts & LIGHT_WORDS and not asked & UNLIT_WORDS:
+                if aw & LIT_WORDS:
+                    s += 1.5
+                if aw & UNLIT_WORDS:
+                    s -= 2
             # Whole, single items beat parts, covered furniture and pre-arranged sets.
             junk = (aw & PART_WORDS) - asked
             if junk:

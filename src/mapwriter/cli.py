@@ -68,6 +68,15 @@ def cmd_index(args):
     idx.save(args.output)
     kinds = ", ".join(f"{v} {k}" for k, v in idx.kinds().items())
     print(f"Indexed {len(idx.assets)} assets ({kinds}) -> {args.output}")
+    if len(idx.pack_order) > 1:
+        print("Packs, in the order they supply art (the first sets the style; change it with rank, style or "
+              "fill_in in a mapwriter-pack.yaml):")
+        for p in idx.pack_order:
+            mine = [a for a in idx.assets if a.pack == p]
+            tags = [f"style {mine[0].style}"] if mine and mine[0].style else []
+            if mine and min(a.rank for a in mine) >= 90:
+                tags.append("fill-in")
+            print(f"  {p}: {len(mine)} pictures" + (f" ({', '.join(tags)})" if tags else ""))
     if not args.look:
         print(f"Tip: mapwriter look -i {args.output} measures each picture, so picking can go by what the art looks like.")
 

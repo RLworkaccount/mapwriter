@@ -151,9 +151,11 @@ def _match_styles(plan: Plan, index: Index):
     or say when the map mixes clearly different styles."""
     from .assets.style import CLASH, describe, grade_for
     sc = plan.scene
-    if sc.style_pack and sc.style_pack not in index.styles:
+    if sc.style_pack and not index.knows_style(sc.style_pack):
+        fams = sorted(getattr(index, "families", {}))
         plan.warnings.append(f"style: pack '{sc.style_pack}' is not in the index; packs are: "
-                             f"{', '.join(index.pack_order) or 'none'}.")
+                             f"{', '.join(index.pack_order) or 'none'}"
+                             + (f"; style families: {', '.join(fams)}." if fams else "."))
     main = index.main
     target = index.styles.get(main)
     if not target:
@@ -586,6 +588,9 @@ def _region_named(plan: Plan, name: str):
     return None
 
 
+RING16 = [(math.cos(i * math.pi / 8), math.sin(i * math.pi / 8)) for i in range(16)]
+
+
 def _scatter(plan: Plan, rule, si: int, index: Index, blocked_squares, taken, warn, tell=lambda *_: None) -> list:
     """Place copies of ``rule.want`` inside a region, in clumps if asked, keeping off
     paths, water, buildings, furniture and each other."""
@@ -659,17 +664,25 @@ def _scatter(plan: Plan, rule, si: int, index: Index, blocked_squares, taken, wa
         else:
             n = int(round(rule.density * cells / 4))
 
-    def free(x, y, r, reach=None):
+    def free(x, y, r, reach=None, half=None):
         """Room for an item at (x, y): ``r`` is the drawn part, kept apart from other items;
-        ``reach`` is the whole box, kept off buildings, paths and furniture."""
+        ``reach`` is the whole box, kept off buildings, paths and furniture; ``half`` is half
+        the drawn box, which must stay inside a room's walls and clear of other buildings' walls."""
         reach = r if reach is None else reach
+        half = reach if half is None else half
         if not (0 <= x <= W and 0 <= y <= H) or not region.contains(x, y):
             return False
+        if inside_room and half > 0:
+            h = half * 0.8                 # art rarely fills its square to the edge
+            if not all(region.contains(x + dx * h, y + dy * h) for dx in (-1, 1) for dy in (-1, 1)):
+                return False
         dirs = ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7))
         edge = [(x, y)] + [(x + reach * 0.7 * dx, y + reach * 0.7 * dy) for dx, dy in dirs]
         if any(g.contains(px, py) for g in avoid for px, py in (edge[:1] if g is shore else edge)):
             return False
         rim = [(x + reach * dx, y + reach * dy) for dx, dy in dirs]
+        # the whole drawn piece (a tree's canopy) stays off walls, plus the walls' thickness
+        rim += [(x + (half + 0.3) * cx, y + (half + 0.3) * cy) for cx, cy in RING16]
         if any(g.contains(px, py) for g in solid for px, py in edge + rim):
             return False
         # Big pieces (tree canopies) keep their whole spread off furniture so it stays in view;
@@ -708,7 +721,7 @@ def _scatter(plan: Plan, rule, si: int, index: Index, blocked_squares, taken, wa
                     x, y = rnd.gauss(cx, rule.spread / 2), rnd.gauss(cy, rule.spread / 2)
                 else:
                     x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
-                if free(x, y, r, reach):
+                if free(x, y, r, reach, 0.5 * max(fw, fh) * k):
                     spots.append((x, y))
                     # Spread out evenly: of a few free spots, take the one furthest from the rest,
                     # so a bed fills without bare patches. Clumps take the first spot.
