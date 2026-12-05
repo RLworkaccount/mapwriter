@@ -1167,24 +1167,31 @@ def _pews(room: Made, f: Furnisher, ctx):
     mid = ((x0 + x1) if ns else (y0 + y1)) / 2
     lo, hi = (x0, x1) if ns else (y0, y1)
     # pews from the side walls (less a square) to a two-square aisle down the middle
-    lanes = [(max(lo + 1, round(mid - 1) - 4), round(mid - 1)), (round(mid + 1), min(hi - 1, round(mid + 1) + 4))]
+    lanes = [(max(lo + 1, round(mid - 1) - 6), round(mid - 1)), (round(mid + 1), min(hi - 1, round(mid + 1) + 6))]
     lanes = [(a, b) for a, b in lanes if b - a >= 2]
     rot = {"north": 180, "south": 0, "east": 270, "west": 90}[alt_side]
     for row in range(2, depth - 2, 2):
         for a, b in lanes:
             if a < ((x0 if ns else y0) + 1) or b > ((x1 if ns else y1) - 1):
                 continue
-            if alt_side == "north":
-                box = (a, y0 + row, b, y0 + row + 1)
-            elif alt_side == "south":
-                box = (a, y1 - row - 1, b, y1 - row)
-            elif alt_side == "west":
-                box = (x0 + row, a, x0 + row + 1, b)
-            else:
-                box = (x1 - row - 1, a, x1 - row, b)
-            sq = {(x, y) for x in range(box[0], box[2]) for y in range(box[1], box[3])}
-            if f._free(sq) and f._keeps_way(sq):
-                f._add("pew", box, rot or None, wall=None)
+            # pews art is drawn two or three squares long: a long row is two pews end to end,
+            # not one short picture floating in a long slot
+            n = b - a
+            parts = [2] * (n // 2) if n % 2 == 0 else [2] * ((n - 3) // 2) + [3]
+            c = a
+            for part in parts:
+                if alt_side == "north":
+                    box = (c, y0 + row, c + part, y0 + row + 1)
+                elif alt_side == "south":
+                    box = (c, y1 - row - 1, c + part, y1 - row)
+                elif alt_side == "west":
+                    box = (x0 + row, c, x0 + row + 1, c + part)
+                else:
+                    box = (x1 - row - 1, c, x1 - row, c + part)
+                c += part
+                sq = {(x, y) for x in range(box[0], box[2]) for y in range(box[1], box[3])}
+                if f._free(sq) and f._keeps_way(sq):
+                    f._add("pew", box, rot or None, wall=None)
     f.corner("lantern")
     f.corner("lantern")
 

@@ -35,7 +35,13 @@ OFF_WORDS = {"broken", "damaged", "derelict", "ruin", "ruins", "wrecked", "destr
              "abandoned", "hole", "holes", "holed", "moss", "mossy", "overgrown", "scorched", "charred", "burned",
              "scorch", "blood", "bloody", "gore", "torture", "tnt", "gunpowder", "explosive", "explosives", "bomb",
              "alchemy", "alchemical", "alchemist", "potion", "mattress", "bedroll", "lava", "magma", "molten",
-             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested"}
+             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth"}
+# What a container holds: a plain 'sack' or 'crate' is not a sack of lemons (which reads as gold).
+CONTAINER_WORDS = {"sack", "bag", "crate", "barrel", "basket", "box", "chest", "bucket", "jar", "pot"}
+CONTENT_WORDS = {"lemon", "lemons", "apple", "apples", "orange", "oranges", "fruit", "fruits", "vegetable", "vegetables",
+                 "potato", "potatoes", "carrot", "carrots", "onion", "onions", "cabbage", "fish", "meat", "grain",
+                 "flour", "gold", "coin", "coins", "gem", "gems", "treasure", "fruit", "berries", "grapes", "pear",
+                 "pears", "corn", "wheat", "rice", "beans", "salt", "spice", "spices", "ore"}
 # Light sources look best lit: a fireplace with a fire in it, not a cold grate.
 LIT_WORDS = {"lit", "fire", "burning", "flame", "flames", "flaming", "glow", "glowing"}
 UNLIT_WORDS = {"unlit", "cold", "empty", "extinguished", "off", "out"}
@@ -664,6 +670,8 @@ class Index:
             off = (aw & OFF_WORDS) - asked
             if off:
                 s -= 4
+            if head_opts & CONTAINER_WORDS and (aw & CONTENT_WORDS) - asked:
+                s -= 2
             if head_opts & LIGHT_WORDS and not asked & UNLIT_WORDS:
                 if aw & LIT_WORDS:
                     s += 1.5

@@ -1395,3 +1395,19 @@ def test_trees_keep_their_canopy_off_walls(starter):
         half = 0.5 * max(b[2] - b[0], b[3] - b[1]) * t.scale
         nx, ny = min(max(cx, 5), 11), min(max(cy, 4), 8)        # nearest point of the shed
         assert ((cx - nx) ** 2 + (cy - ny) ** 2) ** 0.5 >= half, (t.centre, half)  # a round canopy clears it
+
+
+def test_plain_tables_and_sacks_beat_cloths_and_food():
+    names = ["Furniture/Table_Cloth_Red_2x1.webp", "Furniture/Table_Wood_Rectangle_A_2x1.webp",
+             "Food/Sack_Lemons_1x1.webp", "Containers/Sack_Plain_A_1x1.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    assert idx.pick("table").name == "Table_Wood_Rectangle_A_2x1.webp"
+    assert idx.pick("sack").name == "Sack_Plain_A_1x1.webp"
+    assert idx.pick("sack of lemons").name == "Sack_Lemons_1x1.webp"
+
+
+def test_pews_come_in_short_pieces():
+    from mapwriter.places import generate
+    res = generate({"kind": "temple", "box": [0, 0, 16, 20]}, seed=1)
+    pews = [p for p in res["props"] if p["want"] == "pew"]
+    assert len(pews) >= 6 and all(max(p["size"]) <= 3 for p in pews)
