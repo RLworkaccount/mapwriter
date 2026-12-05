@@ -58,21 +58,21 @@ TYPES = {t.key: t for t in [
     T("dining room", 24, 4, 1, "walnut wood planks", 4),
     T("parlour", 18, 3, 1, "red wood planks", 4, most=28),
     T("workshop", 20, 4, 1, "ashen wood planks", 4),
-    T("chapel", 16, 3, 2, "warm stone tiles", 4, most=30),
-    T("kitchen", 20, 4, 2, "warm stone tiles", 5, most=36),
+    T("chapel", 16, 3, 2, "stone tiles", 4, most=30),
+    T("kitchen", 20, 4, 2, "stone tiles", 5, most=36),
     T("study", 12, 3, 2, "walnut wood planks", 4, leaf=True, most=20),
     T("library", 20, 4, 2, "walnut wood planks", 5, leaf=True, most=36),
     T("armoury", 10, 3, 3, "grey flagstones", 0, leaf=True, most=16),
     T("pantry", 6, 2, 3, "grey flagstones", 0, leaf=True, most=9),
     T("store room", 12, 3, 3, "grey flagstones", 0, leaf=True, most=24),
-    T("vestry", 8, 2, 3, "warm stone tiles", 4, leaf=True, most=14),
+    T("vestry", 8, 2, 3, "stone tiles", 4, leaf=True, most=14),
     T("barracks", 30, 4, 3, "ashen wood planks", 5, leaf=True),
     T("servants' room", 10, 3, 3, "light wood planks", 4, leaf=True, most=15),
     T("bedroom", 14, 3, 4, "light wood planks", 4, leaf=True, most=24),
     T("master bedroom", 22, 4, 4, "walnut wood planks", 4, leaf=True, most=32),
     T("cell", 4, 2, 4, "grey flagstones", 0, leaf=True, most=6, door="iron door"),
     T("privy", 3, 1, 4, "grey flagstones", 0, leaf=True, most=4),
-    T("bath", 8, 2, 4, "warm stone tiles", 0, leaf=True, most=12),
+    T("bath", 8, 2, 4, "stone tiles", 0, leaf=True, most=12),
     T("landing", 12, 3, 0, "walnut wood planks", 4, hub=True),
     T("cellar", 20, 3, 0, "grey flagstones", 0, hub=True),
     T("wine cellar", 14, 3, 3, "grey flagstones", 0, leaf=True),
@@ -128,6 +128,11 @@ GOOD_PAIRS = {frozenset(p) for p in [("kitchen", "dining room"), ("kitchen", "co
                                      ("kitchen", "pantry"), ("shop", "workshop"), ("forge", "workshop"),
                                      ("nave", "vestry"), ("guard room", "armoury"), ("guard room", "cell"),
                                      ("master bedroom", "privy"), ("master bedroom", "bath"), ("store room", "kitchen")]}
+# Rooms that belong next to another room.
+NEAR = {"pantry": "kitchen", "vestry": "nave", "armoury": "guard room", "privy": "master bedroom"}
+# Big rooms that get lights hung from the ceiling, as well as their lamps and hearths.
+HUNG_LIGHTS = {"common room", "nave", "dining room", "hall", "main room", "guard room", "forge", "shop",
+               "barracks", "library", "workshop"}
 # Rooms that may share a door even when the door plan already reaches both.
 SHORTCUTS = {frozenset(p) for p in [("kitchen", "dining room"), ("kitchen", "common room"), ("kitchen", "main room"),
                                     ("shop", "workshop"), ("forge", "workshop"), ("parlour", "dining room")]}
@@ -302,10 +307,17 @@ def _split(box, rooms: list[Want], toward: str, rnd, strip: bool, out: list, dro
     _, k, a = best
     g1, g2 = rooms[:k], rooms[k:]
 
-    def least(g):
-        return g[0].t.least if len(g) == 1 else 2
+    def least(g, along=False):
+        if len(g) == 1:
+            return g[0].t.least
+        if along and all(r.t.leaf for r in g):
+            return sum(r.t.least for r in g)   # dead-end rooms need room to sit side by side
+        return 2
 
     ns = toward in ("north", "south")
+    side = w if ns else h
+    if all(r.t.leaf for r in rooms) and side >= sum(r.t.least for r in rooms):
+        strip = True                # dead-end rooms side by side, each with its own way in
     if strip:
         orders = ["x", "y"] if ns else ["y", "x"]
     else:
@@ -313,7 +325,8 @@ def _split(box, rooms: list[Want], toward: str, rnd, strip: bool, out: list, dro
         orders = [first, "y" if first == "x" else "x"]
     for o in orders:
         L = w if o == "x" else h
-        m1, m2 = least(g1), least(g2)
+        along = strip and (o == "x") == ns
+        m1, m2 = least(g1, along), least(g2, along)
         if L < m1 + m2:
             continue
         cut = max(m1, min(L - m2, round(L * a + rnd.uniform(-0.4, 0.4))))
@@ -577,6 +590,7 @@ class Try:
     entrance: int
     score: float
     dropped: list
+    walk: int = 0          # dead-end rooms you have to walk through
 
 
 def _attempt(frame: Frame, wants: list[Want], names: dict, passage: bool, rnd) -> Try:
@@ -598,6 +612,7 @@ def _attempt(frame: Frame, wants: list[Want], names: dict, passage: bool, rnd) -
     links, degree, whole = _door_plan(rooms, own, entrance, rnd)
     score = 0.0 if whole else 100.0
     score += 50 * len(dropped)
+    walk = 0
     for i, r in enumerate(rooms):
         if r.box is None:
             continue
@@ -611,7 +626,8 @@ def _attempt(frame: Frame, wants: list[Want], names: dict, passage: bool, rnd) -
         if r.t.most and w * h > r.t.most * 1.3:
             score += (w * h / r.t.most - 1.3) * 4
         if r.t.leaf and degree[i] > 1:
-            score += 5
+            score += 25                    # walking through a cell or a bedroom to reach another room
+            walk += 1
         if r.t.windows and not any(len(v) >= 3 for v in _outer_edges(r, own).values()):
             score += 1.5 if r.t.rank >= 4 else 0.5
     if not _outer_edges(rooms[entrance], own)[frame.front]:
@@ -621,7 +637,12 @@ def _attempt(frame: Frame, wants: list[Want], names: dict, passage: bool, rnd) -
         a, b = tuple(p)
         if frozenset((rooms[a].t.key, rooms[b].t.key)) in GOOD_PAIRS:
             score -= 1.5
-    return Try(rooms, own, links, entrance, score, dropped)
+    keys = {r.t.key for r in rooms}
+    for i, r in enumerate(rooms):
+        partner = NEAR.get(r.t.key)
+        if partner in keys and not any(i in p and rooms[next(iter(p - {i}))].t.key == partner for p in pairs):
+            score += 4                     # a pantry well away from the kitchen
+    return Try(rooms, own, links, entrance, score, dropped, walk)
 
 
 # ---------------------------------------------------------------- furniture
@@ -806,7 +827,7 @@ class Furnisher:
                 continue
             self.props.pop()
             (x0, y0, x1, y1), _ = self.items[k]
-            if ww == 3:
+            if x1 - x0 == 3:                # the box as placed, which may have been turned
                 t, c1, c2 = (x0 + 1, y0), (x0, y0), (x0 + 2, y0)
             else:
                 t, c1, c2 = (x0, y0 + 1), (x0, y0), (x0, y0 + 2)
@@ -838,11 +859,47 @@ class Furnisher:
             return k
         return None
 
-    def bar(self, side, length):
-        """A counter a square out from one wall, with stools in front."""
+    def bed_rows(self, want="single bed"):
+        """Beds side by side down the long walls, a square apart, heads to the wall."""
+        xs = [s[0] for s in self.sq]; ys = [s[1] for s in self.sq]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1
+        sides = ("north", "south", "west", "east") if x1 - x0 >= y1 - y0 else ("west", "east", "north", "south")
+        placed = 0
+        for side in sides:
+            lo, hi = (x0, x1) if side in ("north", "south") else (y0, y1)
+            t = lo
+            while t < hi:
+                if side == "north":
+                    box = (t, y0, t + 1, y0 + 2)
+                elif side == "south":
+                    box = (t, y1 - 2, t + 1, y1)
+                elif side == "west":
+                    box = (x0, t, x0 + 2, t + 1)
+                else:
+                    box = (x1 - 2, t, x1, t + 1)
+                sq = {(x, y) for x in range(box[0], box[2]) for y in range(box[1], box[3])}
+                ring = {(x + dx, y + dy) for x, y in sq for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - sq
+                if self._free(sq) and not (ring & self.occ) and self._keeps_way(sq):
+                    self._add(want, box, ROT[side], wall=side)
+                    placed += 1
+                    t += 2
+                else:
+                    t += 1
+        return placed
+
+    def bar(self, side, length, shelves=True):
+        """A counter a square out from one wall with stools in front, and shelves and
+        barrels against the wall behind when the room is deep enough."""
         xs = [s[0] for s in self.sq]; ys = [s[1] for s in self.sq]
         x0, y0, x1, y1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1
         ns = side in ("north", "south")
+        if shelves and (y1 - y0 if ns else x1 - x0) >= 7:
+            # shelves along the wall, a lane for the keeper, then the counter
+            x0, y0, x1, y1 = (x0, y0 + 1, x1, y1) if side == "north" else (x0, y0, x1, y1 - 1) if side == "south" \
+                else (x0 + 1, y0, x1, y1) if side == "west" else (x0, y0, x1 - 1, y1)
+            back = True
+        else:
+            back = False
         lo, hi = (x0, x1) if ns else (y0, y1)
         spots = sorted(range(lo + 1, hi - length), key=lambda t: abs(t + length / 2 - (lo + hi) / 2))
         for t in spots:
@@ -862,8 +919,16 @@ class Furnisher:
                 stools = [(front, y) for y in range(t, t + length, 2)]
                 lane = {(behind, y) for y in range(t, t + length)} | {(front, y) for y in range(t, t + length)}
                 box = (x, t, x + 1, t + length)
-            if not self._free(body | lane) or not self._keeps_way(body | set(stools)):
+            wall_row = set()
+            if back:
+                wall_row = ({(x, behind - 1 if side == "north" else behind + 1) for x in range(t, t + length)} if ns else
+                            {(behind - 1 if side == "west" else behind + 1, y) for y in range(t, t + length)})
+            if not self._free(body | lane | wall_row) or not self._keeps_way(body | set(stools) | wall_row):
                 continue
+            if back:
+                wx = [q[0] for q in wall_row]; wy = [q[1] for q in wall_row]
+                shelf_box = (min(wx), min(wy), max(wx) + 1, max(wy) + 1)
+                self._add("shelf", shelf_box, ROT[side], wall=side)
             self._add("counter", box, label="bar", wall=side)
             self.occ |= lane
             for s in stools:
@@ -908,7 +973,7 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         lights += [{"at": [x + 0.5, y + 0.5], "radius": 4, "colour": "lantern", "intensity": 0.7} for x, y in seen]
     elif k == "hall":
         f.against("bench", 3, 1) or f.against("bench", 2, 1)
-        f.corner("plant")
+        f.corner("potted plant")
         f.middle("rug", 2, 2, margin=0, block=False)
         f.corner("lantern")
     elif k == "main room":
@@ -919,19 +984,31 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.against("shelf", 3, 1, tall=True) or f.against("shelf", 2, 1, tall=True)
         f.corner("lantern")
     elif k == "common room":
-        side = ctx.get("kitchen_side")
+        # the bar goes on the kitchen side if its wall has room, else on another wall
+        # that is not the front; with shelves behind it if anywhere will take them
         xs = [s[0] for s in room.squares]; ys = [s[1] for s in room.squares]
-        span = (max(xs) - min(xs) + 1) if side in ("north", "south") else (max(ys) - min(ys) + 1)
-        if side and span >= 7:
-            f.bar(side, 4 if span >= 9 else 3)
+        front = ctx.get("front", "south")
+        sides = [ctx.get("kitchen_side")] + [s for s in (OPP[front],) + SIDES if s != front]
+        sides = [s for s in dict.fromkeys(sides) if s]
+        done = False
+        for shelves in (True, False):
+            for side in sides:
+                span = (max(xs) - min(xs) + 1) if side in ("north", "south") else (max(ys) - min(ys) + 1)
+                if span >= 7 and f.bar(side, 4 if span >= 9 else 3, shelves):
+                    done = True
+                    break
+            if done:
+                break
         f.against("fireplace", 2, 1, outer=True, tall=True, prefer="centre")
         f.middle("red rug", 3, 2, margin=0, block=False)
-        for _ in range(max(1, area // 14)):
-            if f.table_set(margin=2) is None and f.table_set(margin=1) is None:
+        if area >= 60:
+            f.long_table()
+        for _ in range(max(1, area // 10)):
+            if f.table_set(margin=1) is None:
                 break
         f.against("bench", 3, 1, margin=1)
         for _ in range(2):
-            f.corner("plant")
+            f.corner("potted plant")
         for _ in range(2):
             f.corner("lantern")
     elif k == "kitchen":
@@ -973,7 +1050,7 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.long_table()
         f.against("fireplace", 2, 1, outer=True, tall=True, prefer="centre")
         f.against("shelf", 3, 1, tall=True)
-        f.corner("plant")
+        f.corner("potted plant")
         f.corner("lantern")
     elif k == "parlour":
         fire = f.against("fireplace", 2, 1, outer=True, tall=True, prefer="centre")
@@ -981,7 +1058,7 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.near(fire, "armchair")
         f.middle("rug", 2, 2, margin=0, block=False)
         f.against("bookshelf", 2, 1, tall=True)
-        f.corner("plant")
+        f.corner("potted plant")
         f.corner("candle")
     elif k == "study":
         desk = f.against("desk", 2, 1, prefer="centre")
@@ -1018,7 +1095,7 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.against("shelf", 3, 1, tall=True)
         f.corner("barrel")
         f.corner("crate")
-        f.corner("plant")
+        f.corner("potted plant")
         f.corner("lantern")
     elif k == "nave":
         _pews(room, f, ctx)
@@ -1038,9 +1115,7 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.corner("lantern")
         f.against("bench", 3, 1, margin=1)
     elif k == "barracks":
-        for _ in range(max(2, area // 7)):
-            if f.against("bed", 1, 2, margin=1) is None:
-                break
+        f.bed_rows("single bed")
         f.corner("chest")
         f.corner("chest")
         f.corner("lantern")
@@ -1051,7 +1126,7 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.corner("crate")
     elif k == "landing":
         f.against("bench", 3, 1, margin=1)
-        f.corner("plant")
+        f.corner("potted plant")
         f.corner("lantern")
     elif k == "cellar":
         f.corner("barrel"); f.corner("barrel"); f.corner("crate"); f.corner("sack")
@@ -1063,6 +1138,14 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.corner("lantern")
     elif k == "cell":
         f.corner("sack", label="straw")
+    if k in HUNG_LIGHTS and area >= 24:
+        seen = []
+        for (x, y) in sorted(room.squares, key=lambda q: (q[1], q[0])):
+            # a light every five squares or so, kept off the walls
+            if all((x + dx, y + dy) in room.squares for dx in (-1, 1) for dy in (-1, 1)) and \
+                    all(math.hypot(x - a, y - b) >= 5 for a, b in seen):
+                seen.append((x, y))
+        lights += [{"at": [x + 0.5, y + 0.5], "radius": 5, "colour": "lantern", "intensity": 0.7} for x, y in seen]
     return {"props": f.props, "scatter": scatter, "lights": lights}
 
 
@@ -1080,13 +1163,14 @@ def _pews(room: Made, f: Furnisher, ctx):
     f.near(alt, "candle", front=False)
     f.near(alt, "candle", front=False)
     ns = alt_side in ("north", "south")
-    width = (x1 - x0) if ns else (y1 - y0)
     depth = (y1 - y0) if ns else (x1 - x0)
     mid = ((x0 + x1) if ns else (y0 + y1)) / 2
-    pew = 3 if width >= 9 else 2
-    lanes = [(round(mid - 1 - pew), round(mid - 1)), (round(mid + 1), round(mid + 1 + pew))]
+    lo, hi = (x0, x1) if ns else (y0, y1)
+    # pews from the side walls (less a square) to a two-square aisle down the middle
+    lanes = [(max(lo + 1, round(mid - 1) - 4), round(mid - 1)), (round(mid + 1), min(hi - 1, round(mid + 1) + 4))]
+    lanes = [(a, b) for a, b in lanes if b - a >= 2]
     rot = {"north": 180, "south": 0, "east": 270, "west": 90}[alt_side]
-    for row in range(3, depth - 2, 2):
+    for row in range(2, depth - 2, 2):
         for a, b in lanes:
             if a < ((x0 if ns else y0) + 1) or b > ((x1 if ns else y1) - 1):
                 continue
@@ -1223,6 +1307,7 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
     frame = Frame(box, front)
     area = frame.W * frame.D
     p = spec.get("passage", spec.get("hallway", KINDS[kind]["passage"]))
+    free_hall = "passage" not in spec and "hallway" not in spec and KINDS[kind]["passage"] is not False
     if isinstance(p, str):
         p = {"auto": "auto", "yes": True, "true": True, "no": False, "none": False, "false": False}.get(p.lower(), "auto")
     ground_rooms = dict(floors)["ground"] or spec.get("rooms")
@@ -1260,6 +1345,16 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
         tr = _attempt(frame, wants, names, bool(p), rnd)
         if best is None or tr.score < best.score:
             best = tr
+    if best.walk:
+        # Still walking through a cell or bedroom to reach another: try more layouts,
+        # with a hallway as well when the plan did not insist on going without one.
+        for t in range(32, 96):
+            rnd = random.Random(f"building:{seed_word}:{t}")
+            tr = _attempt(frame, wants, names, bool(p) or (free_hall and t % 2 == 0 and frame.D >= 7), rnd)
+            if tr.score < best.score:
+                best = tr
+            if not best.walk:
+                break
     rnd = random.Random(f"furnish:{seed_word}")
     ctx = dict(spec=spec, kind=kind, bname=bname, frame=frame, map_size=map_size, pre=pre)
     inside = set(best.own)
@@ -1519,7 +1614,7 @@ def _furnish_all(tr: Try, ctx, rnd, inside, stairs, floor, floors) -> dict:
     kitchens = [r for r in rooms if r.t.key == "kitchen"]
     names = [n for n, _ in floors]
     for i, r in enumerate(rooms):
-        ctx_ = {}
+        ctx_ = {"front": frame.front}
         if r.t.key == "common room" and kitchens:
             ctx_["kitchen_side"] = _side_toward(r, kitchens[0], None)
         if r.t.key == "nave":

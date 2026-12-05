@@ -1248,3 +1248,132 @@ def test_floor_errors_and_cli(tmp_path, starter):
     from mapwriter.build import plans_for
     idx = starter
     assert [f for f, _ in plans_for(p, idx)] == ["ground", "upper"]
+
+
+# ------------------------------------------------------------------ fixes from the FA check
+def _two_packs(root):
+    """A small 'A' pack and a big 'B' pack side by side, both with chairs."""
+    muted = lambda i: _blob((120 + 4 * i, 100, 80), 0.38)
+    _pack(root / "A small pack", {"Chair_A_1x1.png": ((200, 200), muted(1))})
+    _pack(root / "Big pack", {f"p/Chair_B{i}_1x1.png": ((200, 200), muted(i)) for i in range(4)})
+    _pack(root / "Big pack extras", {"Table_C_1x1.png": ((200, 200), muted(5))})
+    return root
+
+
+def test_biggest_pack_leads_and_whole_folders_take_settings(tmp_path):
+    root = _two_packs(tmp_path / "Art")
+    idx = Index.build([str(root)], split=True)
+    assert idx.pack_order[0] == "Big pack"                           # not whichever name sorts first
+    assert idx.pick("chair").pack == "Big pack"
+    # settings for whole folders in the top folder's mapwriter-pack.yaml
+    (root / "mapwriter-pack.yaml").write_text(
+        "packs:\n  A small: {style: ink, rank: 1}\n  Big pack: {style: soft, fill_in: true}\n")
+    idx = Index.build([str(root)], split=True)
+    assert idx.pack_order[0] == "A small pack" and idx.pick("chair").pack == "A small pack"
+    assert idx.families == {"ink": ["A small pack"], "soft": ["Big pack", "Big pack extras"]}
+    assert idx.get("Table_C_1x1.png").rank == 90                    # fill_in: used only for gaps
+    # a scene can name a style family; packs of that family come first
+    idx.main_pack = "soft"
+    assert idx.main == "Big pack" and idx.pick("chair").pack == "Big pack"
+    assert idx.knows_style("SOFT") and not idx.knows_style("nope")
+
+
+def test_tags_file_can_set_a_whole_folder(tmp_path):
+    root = _two_packs(tmp_path / "Art")
+    idx = Index.build([str(root)], split=True)
+    tags = tmp_path / "tags.yaml"
+    tags.write_text("packs:\n  A small pack: {style: ink, rank: 1}\n  Big pack/p: {style: soft}\n")
+    idx.apply_tags(tags)
+    assert idx.pick("chair").pack == "A small pack"
+    assert idx.get("Chair_B1_1x1.png").style == "soft" and idx.get("Table_C_1x1.png").style is None
+    path = tmp_path / "i.json"
+    idx.save(path)
+    again = Index.load(path)
+    assert again.get("Chair_A_1x1.png").rank == 1 and again.families["ink"] == ["A small pack"]
+
+
+def test_finished_map_folders_and_mapwriter_sheets_are_not_floors(tmp_path):
+    root = tmp_path / "Art"
+    floor = lambda d, im: d.rectangle([0, 0, im.width, im.height], fill=(120, 100, 80))
+    _pack(root, {"Maps/Harbour Fair/Harbour Fair.png": ((2000, 1600), floor),
+                 "Maps/Old Chapel-key.png": ((800, 600), floor),
+                 "Floors/Walnut_Planks_A.png": ((400, 400), floor)})
+    (root / "Maps" / "Harbour Fair" / "Harbour Fair.dd2vtt").write_text("{}")
+    idx = Index.build([str(root)])
+    assert idx.get("Harbour Fair.png").kind == "map"
+    assert idx.get("Old Chapel-key.png").kind == "sheet"
+    assert idx.pick("market", kind="floor") is None
+
+
+def test_ordinary_words_skip_wrecked_grim_and_unlit_art():
+    names = ["Floors/Walnut_Planks_Derelict_Holes_A.webp", "Floors/Walnut_Planks_A.webp",
+             "Barrels/Barrel_TNT_1x1.webp", "Barrels/Barrel_Torture_1x1.webp", "Barrels/Barrel_Wood_A_1x1.webp",
+             "Beds/Bed_Mattress_1x2.webp", "Beds/Bed_Single_Wood_1x2.webp",
+             "Nature/Plant_Moss_A_1x1.webp", "Nature/Plant_Potted_A_1x1.webp",
+             "Fire/Fireplace_Stone_Unlit_2x1.webp", "Fire/Fireplace_Stone_Lit_2x1.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    assert idx.pick("walnut planks", kind="floor").name == "Walnut_Planks_A.webp"
+    assert idx.pick("barrel").name == "Barrel_Wood_A_1x1.webp"
+    assert idx.pick("bed").name == "Bed_Single_Wood_1x2.webp"
+    assert idx.pick("plant").name == "Plant_Potted_A_1x1.webp"
+    assert idx.pick("fireplace").name == "Fireplace_Stone_Lit_2x1.webp"
+    assert idx.pick("tnt barrel").name == "Barrel_TNT_1x1.webp"      # still there when asked for
+    assert idx.pick("unlit fireplace").name == "Fireplace_Stone_Unlit_2x1.webp"
+
+
+def _doors_between(sc):
+    from collections import Counter
+    deg = Counter()
+    for r in sc.rooms:
+        for o in r.openings:
+            if o.kind == "window":
+                continue
+            (ax, ay), _ = o.a, o.b
+            if o.a[1] == o.b[1]:
+                s1, s2 = (ax + 0.5, ay - 0.5), (ax + 0.5, ay + 0.5)
+            else:
+                s1, s2 = (ax - 0.5, ay + 0.5), (ax + 0.5, ay + 0.5)
+            r1, r2 = sc.room_at(*s1), sc.room_at(*s2)
+            if r1 and r2:
+                deg[r1.name] += 1; deg[r2.name] += 1
+    return deg
+
+
+def test_guardhouse_cells_open_off_the_guard_room_or_passage():
+    for i, box in enumerate([[1, 1, 21, 20], [1, 1, 24, 16], [1, 1, 18, 14]]):
+        sc = parse(_building_scene("guardhouse", box, grid=(26, 22)) | {"seed": i})
+        deg = _doors_between(sc)
+        cells = [r.name for r in sc.rooms if "Cell" in r.name]
+        assert len(cells) >= 2 and all(deg[c] == 1 for c in cells), deg
+
+
+def test_barracks_beds_bar_shelves_and_pantry_by_the_kitchen():
+    from mapwriter.places import generate
+    res = generate({"kind": "guardhouse", "box": [0, 0, 22, 16], "rooms": ["guard room", "barracks", "cell x2"]}, seed=3)
+    assert sum(p["want"] == "single bed" for p in res["props"]) >= 4
+    tav = generate({"kind": "tavern", "box": [0, 0, 24, 18]}, seed=2)
+    wants = [p["want"] for p in tav["props"]]
+    assert "bar" in " ".join(wants) and "shelf" in " ".join(wants)
+    assert any(l.get("radius") == 5 for l in tav.get("lights", []))   # lanterns hung over the common room
+    for seed in range(4):
+        man = generate({"kind": "manor", "box": [0, 0, 26, 18]}, seed=seed)
+        sc = parse({"name": "m", "grid": {"width": 26, "height": 18}, "rooms": man["rooms"]})
+        names = {r.name: r for r in sc.rooms}
+        if "Pantry" in names and "Kitchen" in names:
+            p, k = names["Pantry"], names["Kitchen"]
+            assert any(k.contains(x + dx, y + dy) for (x, y) in [(xx + 0.5, yy + 0.5) for xx in range(26) for yy in range(18) if p.contains(xx + 0.5, yy + 0.5)]
+                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))), seed
+
+
+def test_trees_keep_their_canopy_off_walls(starter):
+    sc = parse({"name": "w", "grid": {"width": 16, "height": 12}, "ground": "grass", "seed": 4,
+                "rooms": [{"name": "Shed", "box": [5, 4, 11, 8], "floor": "stone tiles"}],
+                "scatter": [{"want": "tree", "count": 30}]})
+    plan = build(sc, starter)
+    trees = [p for p in plan.props if p.want == "tree"]
+    assert trees
+    for t in trees:
+        (cx, cy), b = t.centre, t.box
+        half = 0.5 * max(b[2] - b[0], b[3] - b[1]) * t.scale
+        nx, ny = min(max(cx, 5), 11), min(max(cy, 4), 8)        # nearest point of the shed
+        assert ((cx - nx) ** 2 + (cy - ny) ** 2) ** 0.5 >= half, (t.centre, half)  # a round canopy clears it
