@@ -86,6 +86,26 @@ class Room:
         xs = [p[0] for p in self.poly]; ys = [p[1] for p in self.poly]
         return min(xs), min(ys), max(xs), max(ys)
 
+    def label_at(self) -> tuple[float, float]:
+        """Where the room's name goes: the top middle, or for an L or T shape the
+        middle of its widest stretch near the top."""
+        x0, y0, x1, y1 = self.box
+        if len(self.poly) == 4:
+            return (x0 + x1) / 2, y0
+        best = None
+        for y in range(int(y0), int(math.ceil(y1))):
+            run = None
+            for x in range(int(x0), int(math.ceil(x1)) + 1):
+                if x < x1 and self.contains(x + 0.5, y + 0.5):
+                    run = [x, x + 1] if run is None else [run[0], x + 1]
+                    continue
+                if run:
+                    score = (run[1] - run[0]) - 0.6 * (y - y0)
+                    if best is None or score > best[0]:
+                        best = (score, (run[0] + run[1]) / 2, y)
+                run = None
+        return (best[1], best[2]) if best else ((x0 + x1) / 2, y0)
+
     def edges(self):
         n = len(self.poly)
         for i in range(n):
@@ -346,13 +366,13 @@ def _free_opening(spec, kind, what):
     return Opening(a, b, kind, spec.get("want"), spec.get("file"), bool(spec.get("open", False)))
 
 
-def parse(data: dict, source: str | None = None) -> Scene:
+def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene:
     if not isinstance(data, dict):
         raise SceneError("The scene file should be a YAML mapping (name:, grid:, rooms: ...)")
     if data.get("buildings"):
         from .places import BuildingError, expand
         try:
-            data = expand(data)
+            data = expand(data, floor)
         except BuildingError as e:
             raise SceneError(str(e))
     grid = data.get("grid") or {}
@@ -533,10 +553,27 @@ def parse(data: dict, source: str | None = None) -> Scene:
     return sc
 
 
-def load(path: str | Path) -> Scene:
+def read(path: str | Path) -> dict:
     path = Path(path)
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as e:
         raise SceneError(f"{path.name} is not valid YAML: {e}")
-    return parse(data, str(path))
+
+
+def load(path: str | Path, floor: str = "ground") -> Scene:
+    return parse(read(path), str(path), floor)
+
+
+def load_floors(path: str | Path) -> list[tuple[str, Scene]]:
+    """One scene for each floor of the buildings in a scene file, bottom to top.
+    A scene with no multi-storey buildings gives just [('ground', scene)]."""
+    data = read(path)
+    names = ["ground"]
+    if isinstance(data, dict) and data.get("buildings"):
+        from .places import BuildingError, floors
+        try:
+            names = floors(data)
+        except BuildingError as e:
+            raise SceneError(str(e))
+    return [(n, parse(data, str(path), n)) for n in names]

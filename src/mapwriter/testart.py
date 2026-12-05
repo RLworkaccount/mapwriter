@@ -466,6 +466,20 @@ def weapon_rack(wood=(120, 82, 50), metal=(176, 178, 186)):
     return _done(im)
 
 
+def stairs(n=3, wood=(132, 90, 54)):
+    """A straight flight of stairs, one square wide and ``n`` long, rising to the top."""
+    im = _new(1, n); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .04, s * .02, s - s * .04, n * s - s * .02], fill=_shade(wood, .5) + (255,))
+    steps = n * 4
+    for k in range(steps):
+        y0 = k * n * s / steps
+        c = _shade(wood, .7 + .5 * (steps - k) / steps)
+        d.rectangle([s * .1, y0 + 4, s - s * .1, y0 + n * s / steps - 6], fill=c + (255,))
+    for x in (s * .06, s - s * .06):
+        d.line([x, s * .02, x, n * s - s * .02], fill=_shade(wood, .35) + (255,), width=14)
+    return _done(im)
+
+
 # ------------------------------------------------------------------ pack
 def build_pack(out_dir: str | Path) -> int:
     out = Path(out_dir)
@@ -521,6 +535,7 @@ def build_pack(out_dir: str | Path) -> int:
     save(f"{F}/Smithy/Anvil_Iron_1x1.png", anvil())
     save(f"{F}/Smithy/Forge_Stone_2x2.png", forge())
     save(f"{F}/Racks/Weapon_Rack_Wood_2x1.png", weapon_rack())
+    save("Structures/Stairs/Stairs_Wood_1x3.png", stairs())
     C = "Clutter"
     save(f"{C}/Containers/Barrel_Wood_1x1.png", barrel())
     save(f"{C}/Containers/Crate_Wood_1x1.png", crate())

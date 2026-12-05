@@ -421,6 +421,13 @@ def _build(scene: Scene, index: Index) -> Plan:
             r0 = scene.rooms[0]
             start = (int(r0.box[0]), int(r0.box[1]))
         reach = reachable(W, H, plan.walls, start)
+        # On a floor above or below ground the way in is the stairs.
+        for pl in plan.props:
+            if set(naming.words(pl.want or "")) & {"stairs", "stair", "staircase", "ladder"}:
+                x0, y0, x1, y1 = pl.box
+                sq = (int(x0), int(y0))
+                if sq not in reach:
+                    reach |= reachable(W, H, plan.walls, sq)
         for r in scene.rooms:
             if r.walls is None:
                 continue

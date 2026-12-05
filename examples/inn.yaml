@@ -1,0 +1,21 @@
+# A three-floor inn: one map per floor, all on the same grid, with the stairs in the
+# same squares on each. `mapwriter render examples/inn.yaml` writes every floor.
+name: The Crooked Lantern
+grid: { width: 26, height: 22, px_per_square: 140 }
+seed: 2
+ground: grass
+buildings:
+  - name: The Crooked Lantern
+    kind: tavern
+    box: [3, 3, 23, 18]
+    front: south
+    path: dirt path
+    floors:
+      - cellar
+      - ground
+      - { name: upper, rooms: [guest room x5, store room] }
+scatter:
+  - { want: oak tree, in: map, count: 3, cluster: 1, gap: -0.4 }
+  - { want: bush, in: map, density: 0.03, cluster: 3, spread: 1.2 }
+notes:
+  - { at: [13, 18.5], text: "The landlord keeps a cudgel behind the bar and the cellar key on his belt." }
