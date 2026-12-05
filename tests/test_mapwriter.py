@@ -1412,7 +1412,7 @@ def test_plain_tables_and_sacks_beat_cloths_and_food():
 
 
 def test_empty_fireplaces_get_a_fire(tmp_path):
-    names = ["Hearths/Fireplace_Brick_Plain_A_1x2.webp", "Effects/Fire/Fire_Yellow_B2_1x1.webp"]
+    names = ["Hearths/Fireplace_Brick_Plain_A_1x2.webp", "!Effects/Fire/Fire_Yellow_B2_1x1.webp"]
     idx = Index([describe(n, "P", "/p") for n in names])
     sc = parse({"name": "f", "grid": {"width": 6, "height": 6}, "ground": None,
                 "props": [{"want": "fireplace", "at": [2, 0], "size": [2, 1]},
@@ -1421,6 +1421,7 @@ def test_empty_fireplaces_get_a_fire(tmp_path):
     fires = [p for p in plan.props if p.want == "fire"]
     assert len(fires) == 1 and fires[0].asset.name == "Fire_Yellow_B2_1x1.webp"
     assert fires[0].layer >= 3 and 2 < fires[0].centre[0] < 4 and fires[0].centre[1] < 1
+    assert idx.get("Fire_Yellow_B2_1x1.webp").kind == "effect"      # a '!' before a folder name is ignored
 
 
 def test_pews_come_in_short_pieces():

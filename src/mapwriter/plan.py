@@ -103,9 +103,11 @@ def _fire_art(index: Index):
     """A plain fire picture (an effect or overlay) to sit in an empty hearth, if the packs have one."""
     if not hasattr(index, "_fire"):
         index._fire = None
-        for kind in ("effect", "overlay"):
+        for kind in ("effect", "overlay", "prop"):
             a = index.pick("fire", kind=kind)
-            if a is not None and "fire" in a.all_words and not a.all_words & HEARTH_WORDS:
+            if a is None or a.all_words & (HEARTH_WORDS | {"campfire", "firepit", "pit", "brazier", "basin"}):
+                continue
+            if kind != "prop" and "fire" in a.all_words or naming.words(a.name)[:1] == ["fire"]:
                 index._fire = a
                 break
     return index._fire

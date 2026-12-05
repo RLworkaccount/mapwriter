@@ -95,7 +95,7 @@ def footprint(name: str):
 
 def kind_for(rel_path: str) -> str:
     toks = set(words(rel_path))
-    raw = set(re.split(r"[\\/_\-\s.]+", rel_path.lower()))
+    raw = {t.strip("!#@~+()[]") for t in re.split(r"[\\/_\-\s.]+", rel_path.lower())}   # FA's '!Effects' folder
     toks |= raw
     for kind, need in KIND_RULES:
         if need <= toks:
