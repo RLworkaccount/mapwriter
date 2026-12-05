@@ -278,11 +278,11 @@ def _furnish(theme: str, kind: str, f: Furnisher, rnd, area: int):
     k = kind
     if k in ("burial chamber",):
         for _ in range(max(1, area // 14)):
-            if f.against("sarcophagus", 2, 3, margin=1) is None:
+            if f.against("grey sarcophagus", 2, 3, margin=1) is None:
                 break
         f.corner("candle"); _bones(f)
     elif k == "tomb":
-        t = f.middle("sarcophagus", 2, 3, margin=1) or f.against("sarcophagus", 2, 3)
+        t = f.middle("grey sarcophagus", 2, 3, margin=1) or f.against("grey sarcophagus", 2, 3)
         f.near(t, "candle"); f.near(t, "candle")
         f.corner("chest", label="grave goods"); _statue(f)
     elif k == "ossuary":
@@ -364,6 +364,7 @@ def _furnish(theme: str, kind: str, f: Furnisher, rnd, area: int):
 
 
 LIT = {"crypt": "sconce", "prison": "torch", "mine": "lantern", "dungeon": "torch"}
+WALLS = {"crypt": "grey stone wall", "prison": "grey stone wall", "mine": "stone wall", "dungeon": "grey stone wall"}
 STAIRS = {"crypt": "stone stairs", "prison": "stone stairs", "mine": "wood stairs", "dungeon": "stone stairs"}
 RUBBLE = {"crypt": 30, "dungeon": 24, "mine": 12, "prison": 0}      # a heap of rubble per this many squares
 
@@ -526,7 +527,7 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
     owner = {s: i for i, p in enumerate(pieces) for s in p}
     floor = spec.get("floor") or th["floor"]
     cfloor = spec.get("corridor_floor") or th["corridor"]
-    walls = spec.get("walls")
+    walls = spec.get("walls") or WALLS[theme]
     door_want = spec.get("door") or th["door"]
     out_rooms, props, lights = [], [], []
     for i, p in enumerate(pieces):
@@ -616,7 +617,7 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
             props.append(p)
     # traps, each where it belongs: by a coffin, on a doorway, in a corridor or a room
     traps = list(th["traps"])
-    coffins = [p for p in props if p["want"] == "sarcophagus"]
+    coffins = [p for p in props if p["want"].endswith("sarcophagus")]
     rnd.shuffle(coffins)
     for k in range(max(0, n_traps)):
         where, text = traps[k % len(traps)]

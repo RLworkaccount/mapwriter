@@ -1459,7 +1459,7 @@ def test_dungeon_rooms_corridors_and_notes(starter):
     texts = " ".join(n.text for n in sc.notes)
     assert "Secret door" in texts and "Locked door" in texts and texts.count("Trap:") == 2
     wants = {p.want for p in sc.props}
-    assert {"sarcophagus", "stone stairs", "candle", "sconce", "stone rubble", "bones"} <= wants
+    assert {"grey sarcophagus", "stone stairs", "candle", "sconce", "stone rubble", "bones"} <= wants
     assert expand(_dungeon_scene()) == expand(_dungeon_scene())     # same seed, same dungeon
 
 
@@ -1511,3 +1511,17 @@ def test_bones_statues_and_secret_doors_paint_as_wall(starter):
     plan = build(sc, starter)
     painted = [s for ws in plan.wall_sets for s in ws.segs]
     assert any(x0 == x1 == 5 and min(y0, y1) <= 2 and max(y0, y1) >= 3 for x0, y0, x1, y1 in painted)
+
+
+def test_crypt_picks_stay_grey_and_mats_are_not_doors():
+    names = ["Build/Walls/Wall_Path_Stone_Granite_Straight_Path_K3.webp", "Build/Walls/Wall_Stone_Redrock_Q_Straight_Path.webp",
+             "Build/Doors/Door_Wood_Oak_F_1x1.webp", "Decor/Rugs/Door_Mats/Door_Mat_Oval_Green2_C1_3x1.webp",
+             "Graves/Coffins/Sarcophagus_Stone_Redrock_B2_2x3.webp", "Graves/Coffins/Sarcophagus_Stone_Granite_B2_2x3.webp",
+             "Rubble/Rubble_Heap_Stone_Wood_Planks_C1_1x1.webp", "Rubble/Rubble_Heap_Stone_Grey_C2_1x1.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    assert idx.get("Door_Mat_Oval_Green2_C1_3x1.webp").kind == "prop"
+    assert idx.pick("iron door", "door").name == "Door_Wood_Oak_F_1x1.webp"     # no iron door: wood, never a mat
+    for seed in range(6):
+        assert idx.pick("grey stone wall", "wall", seed=seed).name.startswith("Wall_Path_Stone_Granite")
+        assert idx.pick("grey sarcophagus", seed=seed).name == "Sarcophagus_Stone_Granite_B2_2x3.webp"
+    assert idx.pick("stone rubble").name == "Rubble_Heap_Stone_Grey_C2_1x1.webp"
