@@ -23,6 +23,8 @@ FALLBACK_COLOURS = [  # words -> plain floor colour when no texture matches
 
 
 def _fallback_colour(want: str | None):
+    if not want:
+        return (34, 34, 38)        # no ground at all: the dark around an upper floor or a cellar
     ws = set((want or "").lower().replace(",", " ").split())
     for words, col in FALLBACK_COLOURS:
         if ws & words:

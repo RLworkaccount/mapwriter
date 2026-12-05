@@ -94,7 +94,7 @@ buildings:
   - { name: Ashford Manor, kind: manor, box: [4, 3, 28, 19], front: south, path: dirt path }
 ```
 
-Kinds: house, farmhouse, manor, tavern, shop, smithy, temple, guardhouse, or list the rooms yourself (`rooms: [kitchen, bedroom x2, study]`). `mapwriter new manor` makes three to choose from, and `mapwriter expand scene.yaml` writes a building out as plain rooms to edit by hand. See `examples/manor.yaml`.
+Kinds: house, farmhouse, manor, tavern, shop, smithy, temple, guardhouse, or list the rooms yourself (`rooms: [kitchen, bedroom x2, study]`). Add `floors: [cellar, ground, upper]` for more storeys: each floor is its own map on the same grid, with the stairs in the same squares (see `examples/inn.yaml`). `mapwriter new manor` makes three to choose from, and `mapwriter expand scene.yaml` writes a building out as plain rooms to edit by hand. See `examples/manor.yaml`.
 
 ![Ashford Manor, laid out by the building generator and painted with the starter art](docs/images/manor-day.webp)
 

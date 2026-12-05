@@ -8,7 +8,7 @@ from .export import check_overlay, gm_key, write_dd2vtt
 from .plan import build as build_plan, Plan
 from .render.painter import Painter
 from .render.sketch import sketch
-from .scene import load as load_scene
+from .scene import load as load_scene, load_floors
 
 
 def load_index(paths, tags=None) -> Index:
@@ -20,6 +20,11 @@ def load_index(paths, tags=None) -> Index:
 
 def plan_for(scene_path, index: Index) -> Plan:
     return build_plan(load_scene(scene_path), index)
+
+
+def plans_for(scene_path, index: Index) -> list[tuple[str, Plan]]:
+    """A plan for each floor of the scene, bottom to top (just the ground floor for most scenes)."""
+    return [(floor, build_plan(sc, index)) for floor, sc in load_floors(scene_path)]
 
 
 def slug(name: str) -> str:

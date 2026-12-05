@@ -1194,3 +1194,57 @@ def test_outline_of_squares():
     tee = {(x, 0) for x in range(5)} | {(2, 1), (2, 2)}
     pts = outline(tee)
     assert len(pts) == 8 and (0, 0) in pts and (3, 3) in pts
+
+
+# ------------------------------------------------------------------ v0.5: storeys
+def _stairs(sc):
+    return [p for p in sc.props if p.want == "stairs"]
+
+
+def test_floors_line_up_with_stairs_in_the_same_place(starter):
+    from mapwriter.places import floors
+    data = _building_scene("manor", [3, 3, 27, 19], floors=["upper", "Basement", "ground"], path="dirt path",
+                           scatter=None)
+    data["scatter"] = [{"want": "bush", "in": "map", "count": 3}]
+    assert floors(data) == ["cellar", "ground", "upper"]
+    scenes = {f: parse(data, floor=f) for f in floors(data)}
+    spots = {f: [(p.at, p.size) for p in _stairs(sc)] for f, sc in scenes.items()}
+    assert len(spots["ground"]) == 1 and spots["cellar"] == spots["ground"] == spots["upper"]
+    for f, sc in scenes.items():
+        plan = build(sc, starter)
+        assert not plan.warnings, (f, plan.warnings)
+        assert any("Stairs" in n.text for n in sc.notes)
+    ground, upper, cellar = scenes["ground"], scenes["upper"], scenes["cellar"]
+    # bedrooms go upstairs; the cellar is store rooms; only the ground floor has the garden
+    assert not [r for r in ground.rooms if "bedroom" in r.name.lower()]
+    assert [r for r in upper.rooms if "bedroom" in r.name.lower()]
+    assert all(not r.openings or all(o.kind != "window" for o in r.openings) for r in cellar.rooms)
+    assert ground.paths and ground.scatter and not upper.paths and not upper.scatter and upper.ground is None
+    assert upper.name == "t (upper floor)" and (upper.width, upper.height) == (ground.width, ground.height)
+    # the outer walls are the same on every floor
+    outline = lambda sc: {(x, y) for x in range(30) for y in range(24) if sc.room_at(x + 0.5, y + 0.5)}
+    assert outline(ground) == outline(upper) == outline(cellar)
+
+
+def test_upper_floor_rooms_can_be_listed(starter):
+    data = _building_scene("tavern", [3, 3, 21, 17], floors=["ground", {"name": "upper", "rooms": ["guest room x3", "store room"]}])
+    sc = parse(data, floor="upper")
+    names = {r.name for r in sc.rooms}
+    assert {"Guest room 1", "Guest room 2", "Guest room 3"} <= names, names
+    assert not build(sc, starter).warnings
+
+
+def test_floor_errors_and_cli(tmp_path, starter):
+    with pytest.raises(SceneError, match="not a floor"):
+        parse(_building_scene("house", [2, 2, 14, 10], floors=["ground", "roof"]))
+    with pytest.raises(SceneError, match="No building"):
+        parse(_building_scene("house", [2, 2, 14, 10]), floor="upper")
+    from mapwriter.cli import main
+    from mapwriter.yamlout import dump
+    p = tmp_path / "cottage.yaml"
+    p.write_text(dump(_building_scene("house", [2, 2, 14, 11], floors=2)))
+    main(["expand", str(p)])
+    assert (tmp_path / "cottage-expanded.yaml").exists() and (tmp_path / "cottage-upper-expanded.yaml").exists()
+    from mapwriter.build import plans_for
+    idx = starter
+    assert [f for f, _ in plans_for(p, idx)] == ["ground", "upper"]

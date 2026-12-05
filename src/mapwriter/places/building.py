@@ -73,6 +73,9 @@ TYPES = {t.key: t for t in [
     T("cell", 4, 2, 4, "grey flagstones", 0, leaf=True, most=6, door="iron door"),
     T("privy", 3, 1, 4, "grey flagstones", 0, leaf=True, most=4),
     T("bath", 8, 2, 4, "warm stone tiles", 0, leaf=True, most=12),
+    T("landing", 12, 3, 0, "walnut wood planks", 4, hub=True),
+    T("cellar", 20, 3, 0, "grey flagstones", 0, hub=True),
+    T("wine cellar", 14, 3, 3, "grey flagstones", 0, leaf=True),
 ]}
 ROOM_ALIASES = {
     "entrance hall": "hall", "entry": "hall", "foyer": "hall", "living room": "main room", "main": "main room",
@@ -86,6 +89,10 @@ ROOM_ALIASES = {
     "servants quarters": "servants' room", "servants room": "servants' room", "servant's room": "servants' room",
     "lord's bedroom": "master bedroom", "main bedroom": "master bedroom",
 }
+
+# Words that name a room better than its type does (a guest room is a bedroom, but say so).
+NAMED_ALIASES = {"guest room", "taproom", "larder", "office", "great hall", "dining hall", "dormitory", "jail",
+                 "shrine", "bedchamber", "sitting room", "drawing room", "entrance hall", "bathroom"}
 
 # What each kind of building holds: rooms it always has, rooms added while there is space
 # (in this order), a room repeated to fill a big footprint, and whether it gets a hallway.
@@ -155,6 +162,7 @@ class Want:
     floor: str | None = None
     area: float = 0.0
     idx: int = -1             # its place in the building's room list, for names
+    word: str | None = None   # the word asked for (guest room), when it names the room better than the type
 
 
 @dataclass
@@ -166,6 +174,7 @@ class Made:
     target: float = 0.0
     box: tuple | None = None          # (x0, y0, x1, y1) for a rectangular room
     doors: list = field(default_factory=list)     # (edge, width, kind, want)
+    word: str | None = None
     windows: list = field(default_factory=list)   # edges
 
 
@@ -198,7 +207,9 @@ def _wants(spec_rooms, what) -> list[Want]:
             if len(head) == 2 and head[0].isdigit():
                 count, s = int(head[0]), head[1]
         t = room_type(s)
-        out += [Want(t, None, None, t.area) for _ in range(max(1, count))]
+        word = " ".join(s.strip().lower().split())
+        word = word if word != t.key and word in ROOM_ALIASES and ROOM_ALIASES[word] == t.key and word in NAMED_ALIASES else None
+        out += [Want(t, None, None, t.area, word=word) for _ in range(max(1, count))]
     if not out:
         raise BuildingError(f"{what}: rooms is empty")
     return out
@@ -227,14 +238,15 @@ def _name_rooms(wants: list[Want]) -> list[str]:
     counts: dict[str, int] = {}
     for w in wants:
         if not w.name:
-            counts[w.t.key] = counts.get(w.t.key, 0) + 1
+            counts[w.word or w.t.key] = counts.get(w.word or w.t.key, 0) + 1
     seen: dict[str, int] = {}
     names = []
     for w in wants:
         if w.name:
             names.append(str(w.name)); continue
-        seen[w.t.key] = seen.get(w.t.key, 0) + 1
-        names.append(_title(w.t.key) + (f" {seen[w.t.key]}" if counts[w.t.key] > 1 else ""))
+        key = w.word or w.t.key
+        seen[key] = seen.get(key, 0) + 1
+        names.append(_title(key) + (f" {seen[key]}" if counts[key] > 1 else ""))
     return names
 
 
@@ -419,7 +431,7 @@ def _fill(group: list[Want], cap: float) -> list[Want]:
                 areas[i] = w.t.most; fixed[i] = True; changed = True
         if not changed:
             break
-    return [Want(w.t, w.name, w.floor, a, w.idx) for w, a in zip(group, areas)]
+    return [Want(w.t, w.name, w.floor, a, w.idx, w.word) for w, a in zip(group, areas)]
 
 
 # ---------------------------------------------------------------- edges, doors, windows
@@ -576,7 +588,7 @@ def _attempt(frame: Frame, wants: list[Want], names: dict, passage: bool, rnd) -
             sq |= frame.squares((x, y, x + 1, y + 1))
         rooms.append(Made(TYPES["passage"], names["passage"], None, sq))
     for w, b in placed:
-        rooms.append(Made(w.t, names[w.idx], w.floor, frame.squares(b), w.area, frame.box(b)))
+        rooms.append(Made(w.t, names[w.idx], w.floor, frame.squares(b), w.area, frame.box(b), word=w.word))
     own = _owner(rooms)
     # The entrance: the hallway, or the first public room on the front wall.
     entrance = 0
@@ -1037,6 +1049,18 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.against("weapon rack", 2, 1, tall=True)
         f.corner("chest")
         f.corner("crate")
+    elif k == "landing":
+        f.against("bench", 3, 1, margin=1)
+        f.corner("plant")
+        f.corner("lantern")
+    elif k == "cellar":
+        f.corner("barrel"); f.corner("barrel"); f.corner("crate"); f.corner("sack")
+        f.corner("lantern")
+    elif k == "wine cellar":
+        for _ in range(max(2, area // 3)):
+            if f.against("barrel", 1, 1) is None:
+                break
+        f.corner("lantern")
     elif k == "cell":
         f.corner("sack", label="straw")
     return {"props": f.props, "scatter": scatter, "lights": lights}
@@ -1091,8 +1115,77 @@ def _default_front(box, map_size) -> str:
     return max(("south", "east", "west", "north"), key=lambda s: (gaps[s], s == "south"))
 
 
-def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, taken=frozenset()) -> dict:
-    """Rooms, props, scatter rules, lights and paths for one ``buildings:`` entry."""
+FLOOR_ALIASES = {
+    "basement": "cellar", "undercroft": "cellar", "crypt": "cellar", "ground floor": "ground", "ground": "ground",
+    "first floor": "upper", "upstairs": "upper", "upper floor": "upper", "second floor": "upper 2",
+    "third floor": "upper 3", "loft": "attic", "garret": "attic",
+}
+# What goes upstairs, by kind of building, in order; the last one repeats to fill.
+UPPER = {
+    "house": ["bedroom", "bedroom", "store room", "bedroom"],
+    "farmhouse": ["bedroom", "bedroom", "store room", "bedroom"],
+    "manor": ["master bedroom", "bedroom", "bedroom", "bath", "study", "servants' room", "bedroom"],
+    "tavern": ["bedroom"],
+    "shop": ["bedroom", "store room", "bedroom"],
+    "smithy": ["bedroom", "store room", "bedroom"],
+    "temple": ["bedroom", "library", "store room", "bedroom"],
+    "guardhouse": ["barracks", "armoury", "store room", "barracks"],
+}
+UPPER_WORD = {"tavern": {"bedroom": "guest room"}}
+CELLAR = ["store room", "wine cellar", "store room"]
+
+
+def _floor_order(name: str) -> tuple:
+    if name == "cellar":
+        return (0, 0)
+    if name == "ground":
+        return (1, 0)
+    if name == "attic":
+        return (3, 0)
+    parts = name.split()
+    return (2, int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 1)
+
+
+def floor_title(name: str) -> str:
+    return {"cellar": "Cellar", "ground": "Ground floor", "attic": "Attic", "upper": "Upper floor"}.get(
+        name, name[:1].upper() + name[1:] + (" floor" if name.startswith("upper") else ""))
+
+
+def _floors(spec, what) -> list[tuple[str, object]]:
+    """The building's floors, bottom to top, as (name, rooms or None)."""
+    fl = spec.get("floors")
+    if fl is None:
+        return [("ground", None)]
+    if isinstance(fl, int) and not isinstance(fl, bool):
+        if not 1 <= fl <= 4:
+            raise BuildingError(f"{what}: floors should be 1 to 4, or a list such as [cellar, ground, upper]")
+        fl = ["ground"] + ["upper" if k == 1 else f"upper {k}" for k in range(1, fl)]
+    if not isinstance(fl, list) or not fl:
+        raise BuildingError(f"{what}: floors should be a number or a list such as [cellar, ground, upper]")
+    out, uppers = [], 0
+    for i, f in enumerate(fl):
+        rooms = None
+        if isinstance(f, dict):
+            rooms = f.get("rooms")
+            f = f.get("name") or f.get("floor")
+            if not f:
+                raise BuildingError(f"{what}: floors[{i}] needs a name, such as upper")
+        n = " ".join(str(f).strip().lower().split())
+        n = FLOOR_ALIASES.get(n, n)
+        if n in ("upper", "upper floor"):
+            uppers += 1
+            n = "upper" if uppers == 1 else f"upper {uppers}"
+        if n not in ("cellar", "ground", "attic") and not (n.startswith("upper") and (n == "upper" or n[6:].isdigit())):
+            raise BuildingError(f"{what}: floors[{i}] '{f}' is not a floor; use cellar, ground, upper or attic")
+        if any(n == o for o, _ in out):
+            raise BuildingError(f"{what}: the floor '{n}' is listed twice")
+        out.append((n, rooms))
+    if not any(n == "ground" for n, _ in out):
+        out.append(("ground", None))
+    return sorted(out, key=lambda f: _floor_order(f[0]))
+
+
+def _parse_spec(spec, map_size):
     if not isinstance(spec, dict):
         raise BuildingError("Each building should be a mapping, e.g. { kind: house, box: [2, 2, 14, 10] }")
     kind = kind_of(spec.get("kind", "house"))
@@ -1110,13 +1203,33 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
     front = str(spec.get("front", spec.get("door")) or _default_front(box, map_size)).lower()
     if front not in SIDES:
         raise BuildingError(f"{what}: front should be north, south, east or west, got '{front}'")
+    return kind, bname, what, box, front
+
+
+def floors_of(spec) -> list[str]:
+    """Names of a building's floors, bottom to top (without laying it out)."""
+    kind, bname, what, box, front = _parse_spec(spec, None)
+    return [n for n, _ in _floors(spec, what)]
+
+
+def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, taken=frozenset(),
+             floor: str = "ground") -> dict:
+    """Rooms, props, scatter rules, lights and paths for one ``buildings:`` entry, on one floor.
+
+    The result also lists the building's floors under ``floors``. A floor the building
+    does not have gives no rooms."""
+    kind, bname, what, box, front = _parse_spec(spec, map_size)
+    floors = _floors(spec, what)
     frame = Frame(box, front)
     area = frame.W * frame.D
     p = spec.get("passage", spec.get("hallway", KINDS[kind]["passage"]))
     if isinstance(p, str):
         p = {"auto": "auto", "yes": True, "true": True, "no": False, "none": False, "false": False}.get(p.lower(), "auto")
-    if spec.get("rooms"):
-        wants = _wants(spec["rooms"], what)
+    ground_rooms = dict(floors)["ground"] or spec.get("rooms")
+    stacked = len(floors) > 1
+    above = [n for n, _ in floors if n not in ("ground", "cellar")]
+    if ground_rooms:
+        wants = _wants(ground_rooms, what)
         if any(w.t.key == "passage" for w in wants):
             wants = [w for w in wants if w.t.key != "passage"]
             p = True if p == "auto" else p
@@ -1124,18 +1237,20 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
             raise BuildingError(f"{what}: rooms needs at least one room besides the hallway")
     else:
         wants = _programme(kind, area * (0.88 if p is not False else 1.0))
+        if above:
+            # bedrooms and the like go upstairs; the ground floor keeps the rooms for the day
+            down = [w for w in wants if w.t.rank < 4]
+            if len(down) >= 2:
+                wants = down
     if p == "auto":
         p = len(wants) >= 5 and frame.W >= 10 and frame.D >= 7
     for i, w in enumerate(wants):
         w.idx = i
-    names: dict = {}
     room_names = _name_rooms(wants)
     pre = f"{bname}: " if prefix else ""
-    clash = any((pre + n).lower() in taken for n in room_names + ["Hall"])
-    if clash and not prefix:
+    if not prefix and any((n).lower() in taken for n in room_names + ["Hall"]):
         pre = f"{bname}: "
-    for w, n in zip(wants, room_names):
-        names[w.idx] = pre + n
+    names: dict = {w.idx: pre + n for w, n in zip(wants, room_names)}
     names["passage"] = pre + ("Passage" if any(w.t.key == "hall" for w in wants) else "Hall")
 
     seed_word = spec.get("seed", seed)
@@ -1145,68 +1260,236 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
         tr = _attempt(frame, wants, names, bool(p), rnd)
         if best is None or tr.score < best.score:
             best = tr
-    return _finish(best, spec, kind, bname, frame, box, map_size, random.Random(f"furnish:{seed_word}"))
+    rnd = random.Random(f"furnish:{seed_word}")
+    ctx = dict(spec=spec, kind=kind, bname=bname, frame=frame, map_size=map_size, pre=pre)
+    inside = set(best.own)
+    _openings(best, ctx, rnd, ground=True)
+    tries = {"ground": best}
+    stairs = None
+    if stacked:
+        stairs, tries = _stack(best, floors, ctx, what, rnd)
+    out = {"floors": [n for n, _ in floors]}
+    if floor not in tries:
+        return out
+    tr = tries[floor]
+    res = _furnish_all(tr, ctx, rnd, inside, stairs, floor, floors)
+    res["rooms"] = _rooms_data(tr, spec)
+    if floor == "ground":
+        path = spec.get("path")
+        if path and map_size:
+            fp = _front_path(tr.rooms[tr.entrance], frame.front, map_size,
+                             str(path) if path is not True else "dirt path", f"{bname} path")
+            if fp:
+                res["paths"] = [fp]
+    out.update(res)
+    return out
 
 
-def _finish(tr: Try, spec, kind, bname, frame: Frame, box, map_size, rnd) -> dict:
+def _pool(floor, kind, n, wanted):
+    if wanted:
+        return list(wanted)
+    seq = CELLAR if floor == "cellar" else UPPER[kind]
+    out = []
+    for k in range(n):
+        word = seq[min(k, len(seq) - 1)]
+        if floor != "cellar":
+            word = UPPER_WORD.get(kind, {}).get(word, word)
+        out.append(Want(room_type(word), area=room_type(word).area, word=word if word not in TYPES else None))
+    return out
+
+
+def _derive(base: Try, floor: str, wanted, kind: str, pre: str, stairs, rnd) -> Try:
+    """Another floor on the same walls: the room with the stairs is the landing, the
+    others take this floor's rooms, biggest first. A big room round the stairs keeps a
+    landing three squares deep along the stairs, and the rest becomes rooms."""
+    side, stair_sq = stairs
+    rooms = [Made(r.t, r.name, None, set(r.squares), r.target, r.box) for r in base.rooms]
+    hub = next(i for i, r in enumerate(rooms) if stair_sq & r.squares)
+    h = rooms[hub]
+    if h.t.key != "passage" and h.box is not None and len(h.squares) > 24:
+        x0, y0, x1, y1 = h.box
+        cut = {"north": (x0, y0, x1, y0 + 3), "south": (x0, y1 - 3, x1, y1),
+               "west": (x0, y0, x0 + 3, y1), "east": (x1 - 3, y0, x1, y1)}[side]
+        rest = {"north": (x0, y0 + 3, x1, y1), "south": (x0, y0, x1, y1 - 3),
+                "west": (x0 + 3, y0, x1, y1), "east": (x0, y0, x1 - 3, y1)}[side]
+        if min(rest[2] - rest[0], rest[3] - rest[1]) >= 3:
+            ns = side in ("north", "south")
+            depth = (rest[3] - rest[1]) if ns else (rest[2] - rest[0])
+            length = (rest[2] - rest[0]) if ns else (rest[3] - rest[1])
+            zones = [(rest, side)]
+            corridor = set()
+            if depth > 6 and length >= 8:
+                # a corridor from the landing across the rest, rooms either side of it
+                cw = 1 if length < 14 else 2
+                mid = (length - cw) // 2
+                if ns:
+                    c = rest[0] + mid
+                    corr = (c, rest[1], c + cw, rest[3])
+                    zones = [((rest[0], rest[1], c, rest[3]), "east"), ((c + cw, rest[1], rest[2], rest[3]), "west")]
+                else:
+                    c = rest[1] + mid
+                    corr = (rest[0], c, rest[2], c + cw)
+                    zones = [((rest[0], rest[1], rest[2], c), "south"), ((rest[0], c + cw, rest[2], rest[3]), "north")]
+                corridor = {(x, y) for x in range(corr[0], corr[2]) for y in range(corr[1], corr[3])}
+            placed, dropped = [], []
+            per = 16 if floor != "cellar" else 30
+            if wanted:
+                # only as many new rooms as the list still needs
+                need = max(len(zones), len(wanted) - (len(rooms) - 1))
+                per = max(9, sum((zb[2] - zb[0]) * (zb[3] - zb[1]) for zb, _ in zones) / need)
+            for zb, toward in zones:
+                n = max(1, round((zb[2] - zb[0]) * (zb[3] - zb[1]) / per))
+                _split(zb, _pool(floor, kind, n, None), toward, rnd, _depth(zb, toward) <= 8, placed, dropped)
+            h.squares = {(x, y) for x in range(cut[0], cut[2]) for y in range(cut[1], cut[3])} | corridor
+            h.box = None if corridor else cut
+            for w, b in placed:
+                rooms.append(Made(w.t, "", None, {(x, y) for x in range(b[0], b[2]) for y in range(b[1], b[3])},
+                                  w.area, b))
+    others = sorted((i for i in range(len(rooms)) if i != hub), key=lambda i: -len(rooms[i].squares))
+    pool = sorted(_pool(floor, kind, len(others), wanted)[:len(others)], key=lambda w: -w.area)
+    for i, w in zip(others, pool):
+        rooms[i].t, rooms[i].floor, rooms[i].target, rooms[i].word = w.t, w.floor, w.area, w.word
+    for i in others[len(pool):]:              # more rooms than asked for: spare store rooms
+        rooms[i].t, rooms[i].word = TYPES["store room"], None
+    for i, n in zip(others, _name_rooms([Want(rooms[i].t, word=rooms[i].word) for i in others])):
+        rooms[i].name = pre + n
+    for i, w in zip(others, pool):
+        if w.name:
+            rooms[i].name = pre + str(w.name)
+    if h.t.key == "passage":
+        h.name = pre + ("Landing" if floor != "cellar" else "Cellar passage")
+    else:
+        h.t = TYPES["cellar"] if floor == "cellar" else TYPES["landing"]
+        h.name = pre + _title(h.t.key)
+    own = _owner(rooms)
+    links, degree, whole = _door_plan(rooms, own, hub, rnd)
+    return Try(rooms, own, links, hub, 0.0 if whole else 100.0, [])
+
+
+def _stack(ground: Try, floors, ctx, what, rnd):
+    """Find a place for the stairs that works on every floor, and lay out each floor."""
+    kind, pre = ctx["kind"], ctx["pre"]
+    inside = set(ground.own)
+    door_sq = _door_squares(ground)
+    win = _window_edges(ground)
+    order = sorted(range(len(ground.rooms)), key=lambda i: (
+        0 if ground.rooms[i].t.key == "passage" else 1 if i == ground.entrance else 2 if ground.rooms[i].t.hub else 3,
+        -len(ground.rooms[i].squares)))
+    cands = []
+    for i in order:
+        f = Furnisher(ground.rooms[i], inside, door_sq, win, rnd)
+        spots = f._wall_spots(3, 1, tall=True)
+        rnd.shuffle(spots)
+        cands += [(i, side, sq) for side, sq in spots if f._keeps_way(sq)]
+    for i, side, sq in cands[:60]:
+        tries = {"ground": ground}
+        ok = True
+        for name, rooms_spec in floors:
+            if name == "ground":
+                continue
+            wanted = _wants(rooms_spec, f"{what} floor {name}") if rooms_spec else None
+            tr = _derive(ground, name, wanted, kind, pre, (side, sq), random.Random(f"{rnd.random()}"))
+            if tr.score >= 100 or not _openings(tr, ctx, rnd, ground=False, avoid=sq):
+                ok = False; break
+            f = Furnisher(tr.rooms[tr.entrance], set(tr.own), _door_squares(tr), _window_edges(tr), rnd)
+            if sq & f.door_sq or not f._keeps_way(sq):
+                ok = False; break
+            tries[name] = tr
+        if ok:
+            return (i, side, sq), tries
+    raise BuildingError(f"{what}: found no place for stairs that works on every floor; "
+                        "try a bigger box or passage: yes")
+
+
+def _door_squares(tr: Try) -> set:
+    out = set()
+    for r in tr.rooms:
+        for (d, line, t), width, _, _ in r.doors:
+            for u in range(t, t + width):
+                out |= {(line - 1, u), (line, u)} if d == "v" else {(u, line - 1), (u, line)}
+    return out
+
+
+def _window_edges(tr: Try) -> set:
+    return {("v", line, t) if d == "v" else ("h", t, line) for r in tr.rooms for (d, line, t) in r.windows}
+
+
+def _openings(tr: Try, ctx, rnd, ground=True, avoid=frozenset()) -> bool:
+    """Doors between rooms, the front and back doors (ground floor only) and windows.
+    False if some room could not get the door it needs."""
     rooms, own = tr.rooms, tr.own
-    inside = set(own)
-    taken_spots = []          # (dir, line, t) of doors, to keep windows and other doors apart
-    door_edges = []           # (edge squares on both sides)
+    frame, kind, spec = ctx["frame"], ctx["kind"], ctx["spec"]
+    taken_spots = []          # (dir, line, t) of doors and windows, to keep them apart
 
-    def add_door(i, run, width=1, kind_="door", want=None, j=None):
+    def edge_sq(d, line, u):
+        return {(line - 1, u), (line, u)} if d == "v" else {(u, line - 1), (u, line)}
+
+    def add_door(i, run, width=1, kind_="door", want=None, crowd=True):
+        d, line, lo, hi = run
+        if avoid:
+            # keep doors off the stairs: split the run around them
+            parts, cur = [], None
+            for u in range(lo, hi):
+                if edge_sq(d, line, u) & avoid:
+                    cur = None
+                    continue
+                if cur is None:
+                    cur = [u, u + 1]; parts.append(cur)
+                else:
+                    cur[1] = u + 1
+            runs = [(d, line, a, b) for a, b in parts]
+            if not runs:
+                return None
+            run = max(runs, key=lambda r: r[3] - r[2])
         t = _pick_on_run(run, width, rnd, taken_spots)
         if t is None:
             t = _pick_on_run(run, 1, rnd, taken_spots, keep_ends=False)
             width = 1
-        if t is None and kind_ == "door" and j is None:
+        if t is None and crowd:
             # a short wall already crowded with doors: share it rather than leave a room shut
             t = _pick_on_run(run, 1, rnd, (), keep_ends=False)
         if t is None:
             return None
-        d, line, _, _ = run
         taken_spots.append((d, line, t))
         rooms[i].doors.append(((d, line, t), width, kind_, want))
-        for u in range(t, t + width):
-            if d == "v":
-                door_edges.extend([(line - 1, u), (line, u)])
-            else:
-                door_edges.extend([(u, line - 1), (u, line)])
         return t
 
-    # doors between rooms, listed on the box room of each pair
+    ok = True
     for u, v, runs in tr.links:
         run = max(runs, key=lambda r: (r[3] - r[2], rnd.random()))
         host = v if rooms[v].box is not None else u
         other = u if host == v else v
         want = rooms[host].t.door or rooms[other].t.door
-        add_door(host, run, want=want)
-    # the front door, and a back door for the kitchen or workroom
-    ent = tr.entrance
-    front_runs = _runs(_outer_edges(rooms[ent], own)[frame.front])
-    front_run = max(front_runs, key=lambda r: r[3] - r[2]) if front_runs else None
-    if front_run:
-        n = front_run[3] - front_run[2]
-        if rooms[ent].t.key == "passage":
-            width = 2 if n >= 2 else 1
-        else:
-            width = 2 if kind in ("tavern", "temple", "manor") and n >= 5 else 1
-        add_door(ent, front_run, width, "double" if width == 2 else "door")
-    if KINDS[kind]["back_door"] and spec.get("back_door", True):
-        for key in ("kitchen", "forge", "workshop", "store room", "vestry", "main room"):
-            cand = [i for i, r in enumerate(rooms) if r.t.key == key and i != ent]
+        placed = add_door(host, run, want=want)
+        if placed is None and len(runs) > 1:
+            for r2 in runs:
+                if r2 is not run and (placed := add_door(host, r2, want=want)) is not None:
+                    break
+        ok = ok and placed is not None
+    if ground:
+        ent = tr.entrance
+        front_runs = _runs(_outer_edges(rooms[ent], own)[frame.front])
+        front_run = max(front_runs, key=lambda r: r[3] - r[2]) if front_runs else None
+        if front_run:
+            n = front_run[3] - front_run[2]
+            if rooms[ent].t.key == "passage":
+                width = 2 if n >= 2 else 1
+            else:
+                width = 2 if kind in ("tavern", "temple", "manor") and n >= 5 else 1
+            add_door(ent, front_run, width, "double" if width == 2 else "door")
+        if KINDS[kind]["back_door"] and spec.get("back_door", True):
             done = False
-            for i in cand:
-                outer = _outer_edges(rooms[i], own)
-                for side in (OPP[frame.front],) + tuple(s for s in SIDES if s not in (frame.front, OPP[frame.front])):
-                    runs = [r for r in _runs(outer[side]) if r[3] - r[2] >= 3]
-                    if runs and add_door(i, max(runs, key=lambda r: r[3] - r[2])) is not None:
-                        done = True; break
+            for key in ("kitchen", "forge", "workshop", "store room", "vestry", "main room"):
+                for i in [i for i, r in enumerate(rooms) if r.t.key == key and i != ent]:
+                    outer = _outer_edges(rooms[i], own)
+                    for side in (OPP[frame.front],) + tuple(s for s in SIDES if s not in (frame.front, OPP[frame.front])):
+                        runs = [r for r in _runs(outer[side]) if r[3] - r[2] >= 3]
+                        if runs and add_door(i, max(runs, key=lambda r: r[3] - r[2]), crowd=False) is not None:
+                            done = True; break
+                    if done:
+                        break
                 if done:
                     break
-            if done:
-                break
-    # windows on the outer walls
     for r in rooms:
         if not r.t.windows:
             continue
@@ -1223,30 +1506,51 @@ def _finish(tr: Try, spec, kind, bname, frame: Frame, box, map_size, rnd) -> dic
                         continue
                     r.windows.append((d, line, t))
                     taken_spots.append((d, line, t))
-    # furniture
+    return ok
+
+
+def _furnish_all(tr: Try, ctx, rnd, inside, stairs, floor, floors) -> dict:
+    spec, frame = ctx["spec"], ctx["frame"]
+    rooms = tr.rooms
     furnish = spec.get("furnish", True) not in (False, "no", "none")
-    props, scatter, lights = [], [], []
-    door_sq = set(door_edges)
-    win_edges = set()
-    for r in rooms:
-        for (d, line, t) in r.windows:
-            win_edges.add(("v", line, t) if d == "v" else ("h", t, line))
+    props, scatter, lights, notes = [], [], [], []
+    door_sq = _door_squares(tr)
+    win_edges = _window_edges(tr)
     kitchens = [r for r in rooms if r.t.key == "kitchen"]
+    names = [n for n, _ in floors]
     for i, r in enumerate(rooms):
-        ctx = {}
+        ctx_ = {}
         if r.t.key == "common room" and kitchens:
-            ctx["kitchen_side"] = _side_toward(r, kitchens[0], None)
+            ctx_["kitchen_side"] = _side_toward(r, kitchens[0], None)
         if r.t.key == "nave":
-            ctx["door_side"] = frame.front if i == ent else next((_door_side(r, dd) for dd in r.doors), frame.front)
-        if not furnish and r.t.key != "passage":
-            continue
+            ctx_["door_side"] = frame.front if i == tr.entrance else next((_door_side(r, dd) for dd in r.doors), frame.front)
         fz = Furnisher(r, inside, door_sq, win_edges, random.Random(f"{rnd.random()}"))
-        got = _furnish(r, fz, rnd, ctx)
+        if stairs and stairs[2] & r.squares:
+            _, side, sq = stairs
+            xs = [s[0] for s in sq]; ys = [s[1] for s in sq]
+            fz._add("stairs", (min(xs), min(ys), max(xs) + 1, max(ys) + 1), ROT[side], wall=side)
+            fz.props[-1]["label"] = "stairs"
+            k = names.index(floor)
+            ways = []
+            if k + 1 < len(names):
+                ways.append(f"up to the {floor_title(names[k + 1]).lower()}")
+            if k > 0:
+                ways.append(f"down to the {floor_title(names[k - 1]).lower()}")
+            notes.append({"at": [(min(xs) + max(xs) + 1) / 2, (min(ys) + max(ys) + 1) / 2],
+                          "text": f"Stairs {' and '.join(ways)}."})
+        if not furnish and r.t.key != "passage":
+            props += fz.props
+            continue
+        got = _furnish(r, fz, rnd, ctx_)
         props += got["props"]; scatter += got["scatter"]; lights += got["lights"]
-    # scene data
+    return {"props": props, "scatter": scatter, "lights": lights, "notes": notes}
+
+
+def _rooms_data(tr: Try, spec) -> list:
+    rooms = tr.rooms
     out_rooms = []
     walls = spec.get("walls")
-    order = sorted(range(len(rooms)), key=lambda i: (rooms[i].t.key != "passage", rooms[i].t.rank,
+    order = sorted(range(len(rooms)), key=lambda i: (rooms[i].t.key != "passage", i != tr.entrance, rooms[i].t.rank,
                                                      rooms[i].box[1] if rooms[i].box else 0,
                                                      rooms[i].box[0] if rooms[i].box else 0))
     for i in order:
@@ -1277,13 +1581,7 @@ def _finish(tr: Try, spec, kind, bname, frame: Frame, box, map_size, rnd) -> dic
         if wins:
             d["windows"] = [{"wall": s, "at": ats if len(ats) > 1 else ats[0]} for s, ats in wins.items()]
         out_rooms.append(d)
-    res = {"rooms": out_rooms, "props": props, "scatter": scatter, "lights": lights}
-    path = spec.get("path")
-    if path and map_size:
-        fp = _front_path(rooms[ent], frame.front, map_size, str(path) if path is not True else "dirt path", f"{bname} path")
-        if fp:
-            res["paths"] = [fp]
-    return res
+    return out_rooms
 
 
 def _door_side(room: Made, door) -> str:

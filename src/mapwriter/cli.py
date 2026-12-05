@@ -192,13 +192,20 @@ def cmd_search(args):
         print(f"{s:5.1f}  {fp:>5}  {a.kind:7} {seen:12} {a.id}{guess}")
 
 
-def _plan(args):
-    from .build import plan_for
+def _plans(args):
+    """(floor, plan) for each floor of the scene; most scenes have only the ground floor."""
+    from .build import plans_for
     from .scene import SceneError
     try:
-        return plan_for(args.scene, _load(args))
+        return plans_for(args.scene, _load(args))
     except SceneError as e:
         sys.exit(f"Scene problem: {e}")
+
+
+def _floor_head(floor, plans):
+    if len(plans) > 1:
+        from .places import floor_title
+        print(f"== {floor_title(floor)}")
 
 
 def _report(plan):
@@ -211,37 +218,43 @@ def _report(plan):
 
 
 def cmd_check(args):
-    plan = _plan(args)
-    sc = plan.scene
-    found = sum(1 for p in plan.props if p.asset is not None)
-    print(f"{sc.name}: {sc.width} x {sc.height} squares, {len(sc.rooms)} rooms, {len(plan.openings)} openings, "
-          f"{len(plan.props)} props ({found} with art), {len(plan.lights)} lights")
-    if args.verbose:
-        for p in plan.props:
-            print(f"  {p.want:24} {str(p.box):28} {p.asset.id if p.asset else '(no art)'}")
-    _report(plan)
+    plans = _plans(args)
+    for floor, plan in plans:
+        _floor_head(floor, plans)
+        sc = plan.scene
+        found = sum(1 for p in plan.props if p.asset is not None)
+        print(f"{sc.name}: {sc.width} x {sc.height} squares, {len(sc.rooms)} rooms, {len(plan.openings)} openings, "
+              f"{len(plan.props)} props ({found} with art), {len(plan.lights)} lights")
+        if args.verbose:
+            for p in plan.props:
+                print(f"  {p.want:24} {str(p.box):28} {p.asset.id if p.asset else '(no art)'}")
+        _report(plan)
 
 
 def cmd_sketch(args):
     from .build import write_sketch
-    plan = _plan(args)
-    p = write_sketch(plan, args.out, args.px, rings=not args.no_light_rings)
-    print(f"Sketch: {p}")
-    _report(plan)
+    plans = _plans(args)
+    for floor, plan in plans:
+        _floor_head(floor, plans)
+        p = write_sketch(plan, args.out, args.px, rings=not args.no_light_rings)
+        print(f"Sketch: {p}")
+        _report(plan)
 
 
 def cmd_render(args):
     from .build import render_all, write_sketch
-    plan = _plan(args)
-    out = render_all(plan, args.out, args.format, args.quality, not args.no_foundry)
-    write_sketch(plan, args.out)
-    for k, v in out.items():
-        if k != "counts":
-            print(f"{k:16} {v}")
-    if "counts" in out:
-        c = out["counts"]
-        print(f"Foundry export: {c['walls']} walls, {c['portals']} doors/windows, {c['lights']} lights")
-    _report(plan)
+    plans = _plans(args)
+    for floor, plan in plans:
+        _floor_head(floor, plans)
+        out = render_all(plan, args.out, args.format, args.quality, not args.no_foundry)
+        write_sketch(plan, args.out)
+        for k, v in out.items():
+            if k != "counts":
+                print(f"{k:16} {v}")
+        if "counts" in out:
+            c = out["counts"]
+            print(f"Foundry export: {c['walls']} walls, {c['portals']} doors/windows, {c['lights']} lights")
+        _report(plan)
 
 
 def _maybe_index(args):
@@ -290,21 +303,29 @@ def cmd_new(args):
 
 def cmd_expand(args):
     import yaml
-    from .places import BuildingError, expand
+    from .places import BuildingError, expand, floor_title, floors
     from .yamlout import dump
     src = Path(args.scene)
     try:
         data = yaml.safe_load(src.read_text(encoding="utf-8"))
-        out = expand(data)
+        names = floors(data)
+        outs = [(n, expand(data, n)) for n in names]
     except (yaml.YAMLError, BuildingError) as e:
         sys.exit(f"{src.name}: {e}")
-    if out is data:
+    if outs[0][1] is data:
         print(f"{src.name} has no buildings: to expand; nothing to do.")
         return
-    dest = Path(args.output) if args.output else src.with_name(src.stem + "-expanded.yaml")
-    dest.write_text(dump(out, f"Expanded from {src.name} by mapwriter expand: the buildings are written out as\n"
-                              "plain rooms, props and lights, to edit by hand."), encoding="utf-8")
-    print(f"Wrote {dest} ({len(out.get('rooms', []))} rooms, {len(out.get('props', []))} props)")
+    for n, out in outs:
+        if args.output and len(outs) == 1:
+            dest = Path(args.output)
+        else:
+            base = Path(args.output).with_suffix("") if args.output else src.with_name(src.stem)
+            dest = base.with_name(base.name + ("" if n == "ground" else "-" + n.replace(" ", "-")) +
+                                  ("-expanded.yaml" if not args.output else ".yaml"))
+        note = "" if len(outs) == 1 else f" This is the {floor_title(n).lower()}."
+        dest.write_text(dump(out, f"Expanded from {src.name} by mapwriter expand: the buildings are written out as\n"
+                                  f"plain rooms, props and lights, to edit by hand.{note}"), encoding="utf-8")
+        print(f"Wrote {dest} ({len(out.get('rooms', []))} rooms, {len(out.get('props', []))} props)")
 
 
 def _write_brief(text, args, default_name):

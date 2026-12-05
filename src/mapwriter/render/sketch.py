@@ -112,8 +112,8 @@ def sketch(plan: Plan, px: int = 48, rings: bool = True) -> Image.Image:
 
     # room names and notes
     for r in sc.rooms:
-        x0, y0, x1, y1 = r.box
-        d.text(P((x0 + x1) / 2, y0 + 0.45), (r.label or r.name), fill=(20, 20, 30), font=fb, anchor="mm")
+        lx, ly = r.label_at()
+        d.text(P(lx, ly + 0.45), (r.label or r.name), fill=(20, 20, 30), font=fb, anchor="mm")
     for i, n in enumerate(sc.notes, 1):
         x, y = P(*n.at); r = px * 0.3
         d.ellipse([x - r, y - r, x + r, y + r], fill=(160, 40, 40))

@@ -19,8 +19,8 @@ def gm_key(plan: Plan, image: Image.Image, width: int = 2000) -> Image.Image:
     d = ImageDraw.Draw(im, "RGBA")
     fb = font(max(14, int(R * 0.42))); f = font(max(12, int(R * 0.32)))
     for r in plan.scene.rooms:
-        x0, y0, x1, y1 = r.box
-        cx, cy = (x0 + x1) / 2 * R, y0 * R + R * 0.55
+        lx, ly = r.label_at()
+        cx, cy = lx * R, ly * R + R * 0.55
         text = r.label or r.name
         bb = d.textbbox((cx, cy), text, font=fb, anchor="mm")
         d.rounded_rectangle([bb[0] - 8, bb[1] - 5, bb[2] + 8, bb[3] + 5], radius=6, fill=(250, 246, 236, 225))
