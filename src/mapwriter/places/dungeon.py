@@ -280,14 +280,14 @@ def _furnish(theme: str, kind: str, f: Furnisher, rnd, area: int):
         for _ in range(max(1, area // 14)):
             if f.against("sarcophagus", 2, 3, margin=1) is None:
                 break
-        f.corner("candle"); f.corner("bones")
+        f.corner("candle"); _bones(f)
     elif k == "tomb":
         t = f.middle("sarcophagus", 2, 3, margin=1) or f.against("sarcophagus", 2, 3)
         f.near(t, "candle"); f.near(t, "candle")
         f.corner("chest", label="grave goods"); _statue(f)
     elif k == "ossuary":
-        for _ in range(max(3, area // 5)):
-            if f.against("bones") is None:
+        for _ in range(max(3, area // 8)):
+            if f.against("bones", 2, 2) is None and f.against("bones") is None:
                 break
     elif k in ("hall of the dead", "hall", "main gallery"):
         xs = [s[0] for s in f.sq]; ys = [s[1] for s in f.sq]
@@ -346,13 +346,13 @@ def _furnish(theme: str, kind: str, f: Furnisher, rnd, area: int):
         f.near(c, "chest"); _statue(f)
     elif k in ("workings", "dig site"):
         for _ in range(max(2, area // 8)):
-            if f.corner("rubble") is None and f.against("rubble") is None:
+            if f.corner("stone rubble") is None and f.against("stone rubble") is None:
                 break
         f.against("minecart", 1, 2)
         f.corner("lantern")
     elif k == "collapsed tunnel":
         for _ in range(max(3, area // 4)):
-            if f.middle("rubble", 1, 1, margin=0) is None:
+            if f.middle("stone rubble", 1, 1, margin=0) is None:
                 break
     elif k == "camp":
         f.middle("campfire", 1, 1, margin=1)
@@ -368,11 +368,16 @@ STAIRS = {"crypt": "stone stairs", "prison": "stone stairs", "mine": "wood stair
 RUBBLE = {"crypt": 30, "dungeon": 24, "mine": 12, "prison": 0}      # a heap of rubble per this many squares
 
 
+def _bones(f):
+    """A heap of bones or a laid-out skeleton: two squares across where there is room."""
+    return f.against("bones", 2, 2) or f.corner("bones")
+
+
 def _statue(f):
     """A statue on its plinth, two squares across, against a wall or in a corner."""
     return f.against("statue", 2, 2) or f.corner("statue")
-CLUTTER = {"crypt": ["bones", "rubble", "bones"], "prison": ["bones", "sack", "barrel"],
-           "mine": ["rubble", "rock", "crate", "rubble"], "dungeon": ["rubble", "bones", "crate", "barrel"]}
+CLUTTER = {"crypt": ["bones", "stone rubble", "bones"], "prison": ["bones", "sack", "barrel"],
+           "mine": ["stone rubble", "rock", "crate", "stone rubble"], "dungeon": ["stone rubble", "bones", "crate", "barrel"]}
 
 
 # ---------------------------------------------------------------- the generator
@@ -586,7 +591,7 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
             _furnish(theme, kinds_[i], f, rnd, len(sq))
             if RUBBLE[theme]:
                 for _ in range(len(sq) // RUBBLE[theme]):
-                    if f.corner("rubble") is None and f.against("rubble") is None:
+                    if f.corner("stone rubble") is None and f.against("stone rubble") is None:
                         break
             # big rooms that came out bare get some of the theme's clutter by the walls
             want = len(sq) // 12 - len(f.props)

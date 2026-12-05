@@ -1459,7 +1459,7 @@ def test_dungeon_rooms_corridors_and_notes(starter):
     texts = " ".join(n.text for n in sc.notes)
     assert "Secret door" in texts and "Locked door" in texts and texts.count("Trap:") == 2
     wants = {p.want for p in sc.props}
-    assert {"sarcophagus", "stone stairs", "candle", "sconce", "rubble"} <= wants
+    assert {"sarcophagus", "stone stairs", "candle", "sconce", "stone rubble", "bones"} <= wants
     assert expand(_dungeon_scene()) == expand(_dungeon_scene())     # same seed, same dungeon
 
 
@@ -1496,6 +1496,15 @@ def test_bones_statues_and_secret_doors_paint_as_wall(starter):
     idx = Index([describe(n, "P", "/p") for n in names])
     assert idx.pick("bones", size=(1, 1)).name == "Bones_Grey_Heap_B2_2x2.webp"
     assert idx.pick("statue", size=(1, 1)).name == "Statue_Marble_Knight_B_2x2.webp"
+    more = Index([describe(n, "P", "/p") for n in [
+        "Spooky/Bones/Parts/Bone_Old_Left_Foot_Claw_2x2.webp", "Spooky/Bones/Whole/Skeleton_Lying_A_2x2.webp",
+        "Lights/Wall/Lit/Sconce_Green_C_Lit_1x1.webp", "Lights/Wall/Lit/Sconce_C_Lit_1x1.webp",
+        "Rubble/Rubble_Heap_Stone_Wood_Planks_C1_1x1.webp", "Rubble/Rubble_Heap_Stone_Grey_C2_1x1.webp",
+        "Statues/Statue_Granite_Cube_2x2.webp", "Statues/Statue_Granite_Angel_2x2.webp"]])
+    assert more.pick("bones", size=(2, 2)).name == "Skeleton_Lying_A_2x2.webp"
+    assert more.pick("sconce").name == "Sconce_C_Lit_1x1.webp"
+    assert more.pick("stone rubble").name == "Rubble_Heap_Stone_Grey_C2_1x1.webp"
+    assert more.pick("statue").name == "Statue_Granite_Angel_2x2.webp"
     sc = parse({"name": "s", "grid": {"width": 10, "height": 6}, "ground": None,
                 "rooms": [{"name": "A", "box": [1, 1, 5, 5], "doors": [{"wall": "east", "at": 2, "kind": "secret"}]},
                           {"name": "B", "box": [5, 1, 9, 5], "doors": [{"wall": "south", "at": 6}]}]})

@@ -40,6 +40,16 @@ OFF_WORDS = {"broken", "damaged", "derelict", "ruin", "ruins", "wrecked", "destr
 THEME_OK = {"horror": {"bone", "skull", "skeleton", "coffin", "sarcophagus", "grave", "gravestone", "tombstone", "crypt"}}
 # A tool named for what it works on: a bone saw is not bones.
 TOOL_WORDS = {"saw", "saws", "chisel", "tongs", "pliers", "mould", "mold"}
+# For bones: a whole skeleton or a heap reads as bones; a lone hand or jaw does not.
+BONE_WHOLE = {"skeleton", "skeletons", "arranged", "pile", "heap", "pile", "remains"}
+BONE_PART = {"hand", "hands", "foot", "feet", "arm", "arms", "leg", "legs", "finger", "fingers", "claw", "clawed",
+             "jaw", "tooth", "teeth", "spine", "pelvis", "femur"}
+# Abstract shapes carved in stone are not what 'statue' means.
+SHAPE_WORDS = {"icosahedron", "dodecahedron", "octahedron", "cube", "sphere", "orb", "pyramid", "d20", "dice", "die",
+               "polyhedron", "geometric", "abstract"}
+MATERIAL_WORDS = {"wood", "wooden", "stone", "metal", "iron", "steel", "brass", "bronze", "gold", "silver", "marble",
+                  "brick", "glass", "bone", "cloth", "leather", "straw", "clay"}
+ODD_FLAME = {"blue", "green", "purple", "violet", "pink", "teal", "cyan", "magenta"}
 # Words that are the thing itself for some heads: bones are not 'grim' when bones are asked for.
 OFF_OK = {"bone": {"skeleton", "skeletons", "corpse", "skull"}, "skull": {"skeleton", "skeletons"},
           "skeleton": {"bone", "corpse"}}
@@ -680,6 +690,18 @@ class Index:
                 s -= 4
             if (name_words & TOOL_WORDS) - asked:
                 s -= 8                      # never the thing itself
+            if "bone" in head_opts:
+                if aw & BONE_WHOLE:
+                    s += 4                  # undoes the 'arranged' penalty too: a laid-out skeleton is the point
+                if (aw & BONE_PART) - asked:
+                    s -= 2
+            if head_opts & {"statue", "sculpture"} and (aw & SHAPE_WORDS) - asked:
+                s -= 4
+            asked_mat = asked & MATERIAL_WORDS
+            if asked_mat and (aw & MATERIAL_WORDS) - asked - head_opts:
+                s -= 1.5                    # 'stone rubble' that is mostly wood
+            if head_opts & LIGHT_WORDS and (aw & ODD_FLAME) - asked:
+                s -= 2                      # a blue or green flame is magic, not a plain light
             if head_opts & CONTAINER_WORDS and (aw & CONTENT_WORDS) - asked:
                 s -= 2
             if head_opts & LIGHT_WORDS and not asked & UNLIT_WORDS:
