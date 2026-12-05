@@ -151,6 +151,17 @@ The map: (describe it here)
 
 [docs/describe-with-ai.md](docs/describe-with-ai.md) explains the loop and has more tips.
 
+## Works well with
+
+You don't need to buy anything: `mapwriter starter-pack` draws a free set of art, and every example renders with it alone. For richer maps, MapWriter has been tested with these packs:
+
+- **[Forgotten Adventures](https://www.forgotten-adventures.net/)**: a very large library of top-down map art. The [Core Mapmaking Pack](https://www.forgotten-adventures.net/product/map-making/assets/core-mapmaking-pack/) is free, and more comes through their [Patreon](https://www.patreon.com/forgottenadventures). MapWriter reads FA's file names as they are.
+- **[2-Minute Tabletop](https://2minutetabletop.com/)**: [map asset packs](https://2minutetabletop.com/product-category/map-assets/) in a hand-painted style, many under CC BY-NC 4.0 (see their [licence and attribution page](https://2minutetabletop.com/faq/license-and-attribution/)). Run `mapwriter pack-check --write --credit "..."` on each pack first, so your maps come with the credit line the licence asks for. They also have a [Patreon](https://www.patreon.com/2minutetabletop).
+
+Other packs made of loose PNG, WebP or JPEG files should work too: run `mapwriter pack-check` on a new pack to see how MapWriter reads it. Packs that only come as Dungeondraft `.dungeondraft_pack` files can't be read yet.
+
+MapWriter isn't affiliated with any of these makers. You need your own copy of each pack, under its own licence. MapWriter reads it where it sits on your computer and never copies, bundles or uploads the art.
+
 ## Asset packs
 
 See [docs/asset-packs.md](docs/asset-packs.md) for how packs are read, how to add a `mapwriter-pack.yaml` to a pack folder, and how to fix tags with a `tags.yaml`.
