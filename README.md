@@ -98,6 +98,19 @@ Kinds: house, farmhouse, manor, tavern, shop, smithy, temple, guardhouse, or lis
 
 ![Ashford Manor, laid out by the building generator and painted with the starter art](docs/images/manor-day.webp)
 
+## Dungeons
+
+Give a box and a theme (crypt, prison, mine or dungeon) and MapWriter lays out rooms of several shapes joined by corridors, with doors, arches, a secret door, stairs up, torches and furniture for each room. Locked doors, secret doors and traps are written as numbered GM notes on the key.
+
+```yaml
+dungeons:
+  - { name: The Sunken Crypt, theme: crypt, box: [0, 0, 36, 28], rooms: 10, loops: some }
+```
+
+`mapwriter new crypt` makes three to choose from. See `examples/crypt.yaml`.
+
+![The Sunken Crypt, laid out by the dungeon generator and painted with the starter art](docs/images/crypt-night.webp)
+
 ## A scene file
 
 Scene files are YAML, measured in 5 ft grid squares. `x` runs right and `y` runs down from the top-left corner.
@@ -170,7 +183,7 @@ See [docs/asset-packs.md](docs/asset-packs.md) for how packs are read, how to ad
 
 ## Roadmap
 
-v0.1 covers indoor scenes. v0.2 adds outdoor ground: rough soft-edged areas, paths along a line, ponds and rivers with banks, and scatter rules for trees, rocks, flowers and piles of clutter (see `examples/market.yaml` and `examples/garden-party.yaml`), plus `mapwriter pack-check` for new packs. v0.3 adds templates (`mapwriter new`) and briefs for your AI assistant (`describe`, `edit`, `apply`). v0.4 reads any pack by the look of its pictures. v0.5 (in progress) adds whole-place generators, starting with buildings. Next up: full Foundry scenes (v0.6), and a web editor plus an MCP server (v0.7). Details in [ROADMAP.md](ROADMAP.md).
+v0.1 covers indoor scenes. v0.2 adds outdoor ground: rough soft-edged areas, paths along a line, ponds and rivers with banks, and scatter rules for trees, rocks, flowers and piles of clutter (see `examples/market.yaml` and `examples/garden-party.yaml`), plus `mapwriter pack-check` for new packs. v0.3 adds templates (`mapwriter new`) and briefs for your AI assistant (`describe`, `edit`, `apply`). v0.4 reads any pack by the look of its pictures. v0.5 (in progress) adds whole-place generators: buildings, storeys and dungeons so far. Next up: full Foundry scenes (v0.6), and a web editor plus an MCP server (v0.7). Details in [ROADMAP.md](ROADMAP.md).
 
 ## Licence
 

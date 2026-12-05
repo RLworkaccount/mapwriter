@@ -466,12 +466,33 @@ def _building(kind: str):
     return make_one
 
 
+# ------------------------------------------------------------------ generated dungeons (v0.5)
+DUNGEON_TITLES = {"crypt": "The Sunken Crypt", "prison": "The Old Gaol", "mine": "Deepdelve Mine",
+                  "dungeon": "The Forgotten Keep"}
+
+
+def _dungeon(theme: str):
+    def make_one(rnd: random.Random, width=None, height=None, name=None, option=0):
+        W, H = width or 36, height or 28
+        title = name or DUNGEON_TITLES[theme]
+        return {
+            "name": title, "grid": {"width": W, "height": H, "px_per_square": 140}, "ground": None,
+            "seed": rnd.randint(1, 999),
+            "dungeons": [{"name": title, "theme": theme, "box": [0, 0, W, H],
+                          "entrance": ["south", "west", "north"][option % 3],
+                          "loops": ["few", "some", "many"][option % 3]}],
+        }
+    make_one.__doc__ = f"A generated {theme}: rooms and corridors laid out by the dungeon generator."
+    return make_one
+
+
 TEMPLATES = {"tavern": tavern, "shop": shop, "house": house, "market": market, "clearing": clearing,
-             **{k: _building(k) for k in BUILDING_SIZES}}
+             **{k: _building(k) for k in BUILDING_SIZES}, **{k: _dungeon(k) for k in DUNGEON_TITLES}}
 ALIASES = {"inn": "tavern", "pub": "tavern", "store": "shop", "cottage": "house", "home": "house",
            "market square": "market", "square": "market", "forest": "clearing", "woods": "clearing", "camp": "clearing",
            "mansion": "manor", "farm": "farmhouse", "blacksmith": "smithy", "forge": "smithy", "church": "temple",
-           "chapel": "temple", "shrine": "temple", "barracks": "guardhouse", "jail": "guardhouse"}
+           "chapel": "temple", "shrine": "temple", "barracks": "guardhouse", "jail": "guardhouse", "gaol": "prison",
+           "tomb": "crypt", "catacombs": "crypt", "mines": "mine", "lair": "dungeon"}
 
 
 def names() -> list[str]:
@@ -495,5 +516,5 @@ def make(kind: str, option: int = 0, seed: int = 1, width: int | None = None, he
     data = fn(random.Random(f"{k}:{seed}:{option}"), **kw)
     data.setdefault("seed", seed + option)
     # Put the usual keys first, so files read the same way every time.
-    order = ["name", "grid", "seed", "ground", "style", "buildings", "areas", "paths", "water", "rooms", "props", "scatter", "lights", "notes"]
+    order = ["name", "grid", "seed", "ground", "style", "buildings", "dungeons", "areas", "paths", "water", "rooms", "props", "scatter", "lights", "notes"]
     return {key: data[key] for key in order if key in data and data[key] not in (None, [], {})}

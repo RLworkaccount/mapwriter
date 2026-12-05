@@ -1429,3 +1429,62 @@ def test_pews_come_in_short_pieces():
     res = generate({"kind": "temple", "box": [0, 0, 16, 20]}, seed=1)
     pews = [p for p in res["props"] if p["want"] == "pew"]
     assert len(pews) >= 6 and all(max(p["size"]) <= 3 for p in pews)
+
+
+# ------------------------------------------------------------------ v0.5: dungeons
+def _dungeon_scene(theme="crypt", **extra):
+    return {"name": "d", "grid": {"width": 36, "height": 28}, "ground": None, "seed": 3,
+            "dungeons": [{"theme": theme, "box": [0, 0, 36, 28], "rooms": 10, **extra}]}
+
+
+def test_dungeon_rooms_corridors_and_notes(starter):
+    from mapwriter.places import expand
+    data = expand(_dungeon_scene(loops="some"))
+    sc = parse(data)
+    plan = build(sc, starter)
+    assert not plan.warnings, plan.warnings                          # every room has a way in
+    rooms = [r for r in sc.rooms if r.label != ""]
+    corridors = [r for r in sc.rooms if r.label == ""]
+    assert 6 <= len(rooms) <= 10 and corridors
+    # rooms never overlap
+    seen = {}
+    for r in sc.rooms:
+        for x in range(36):
+            for y in range(28):
+                if r.contains(x + 0.5, y + 0.5):
+                    assert (x, y) not in seen, (r.name, seen.get((x, y)))
+                    seen[(x, y)] = r.name
+    kinds = [o.kind for r in sc.rooms for o in r.openings]
+    assert kinds.count("secret") == 1 and "door" in kinds and "arch" in kinds
+    texts = " ".join(n.text for n in sc.notes)
+    assert "Secret door" in texts and "Locked door" in texts and texts.count("Trap:") == 2
+    wants = {p.want for p in sc.props}
+    assert {"sarcophagus", "stairs", "candle"} <= wants
+    assert expand(_dungeon_scene()) == expand(_dungeon_scene())     # same seed, same dungeon
+
+
+def test_dungeons_have_shaped_rooms_and_themes(starter):
+    from mapwriter.places import expand
+    shaped = 0
+    for seed in range(1, 6):
+        data = expand(_dungeon_scene("prison") | {"seed": seed})
+        shaped += sum(1 for r in data["rooms"] if "shape" in r and r.get("label") is not False)
+    assert shaped >= 2                                                 # some L and T rooms
+    mine = expand(_dungeon_scene("mine"))
+    assert {"rubble", "minecart"} & {p["want"] for p in mine["props"]}
+    assert any(r["name"].startswith("Tunnel") for r in mine["rooms"])
+    plain = expand(_dungeon_scene(shapes=False))
+    assert all("box" in r for r in plain["rooms"] if r.get("label") is not False)
+
+
+def test_dungeon_errors_and_template(tmp_path, starter):
+    from mapwriter.scene import SceneError
+    with pytest.raises(SceneError, match="unknown theme"):
+        parse(_dungeon_scene("castle"))
+    with pytest.raises(SceneError, match="at least 8 x 8"):
+        parse({"name": "d", "grid": {"width": 10, "height": 10}, "dungeons": [{"box": [0, 0, 5, 5]}]})
+    from mapwriter.templates import make
+    data = make("tomb")
+    assert data["dungeons"][0]["theme"] == "crypt"
+    plan = build(parse(data), starter)
+    assert not plan.warnings

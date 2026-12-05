@@ -369,7 +369,7 @@ def _free_opening(spec, kind, what):
 def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene:
     if not isinstance(data, dict):
         raise SceneError("The scene file should be a YAML mapping (name:, grid:, rooms: ...)")
-    if data.get("buildings"):
+    if data.get("buildings") or data.get("dungeons"):
         from .places import BuildingError, expand
         try:
             data = expand(data, floor)
@@ -441,7 +441,8 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
         walls = r.get("walls", "default")
         if walls in (False, "none", "no", None):
             walls = None
-        room = Room(str(r.get("name", f"room {i + 1}")), poly, r.get("floor"), walls, r.get("label"))
+        label = "" if r.get("label") is False else r.get("label")      # label: false hides the name
+        room = Room(str(r.get("name", f"room {i + 1}")), poly, r.get("floor"), walls, label)
         rl = _wall_look({"see_through": r.get("see_through"), "thickness": r.get("wall_thickness")}, what)
         room.see_through, room.wall_thickness = rl.see_through, rl.thickness
         for key, kind in (("doors", "door"), ("windows", "window"), ("arches", "arch")):

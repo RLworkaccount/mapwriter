@@ -112,6 +112,8 @@ def sketch(plan: Plan, px: int = 48, rings: bool = True) -> Image.Image:
 
     # room names and notes
     for r in sc.rooms:
+        if r.label == "":
+            continue
         lx, ly = r.label_at()
         d.text(P(lx, ly + 0.45), (r.label or r.name), fill=(20, 20, 30), font=fb, anchor="mm")
     for i, n in enumerate(sc.notes, 1):
