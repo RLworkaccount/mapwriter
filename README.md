@@ -85,6 +85,19 @@ mapwriter apply edit-reply.md --edit scenes/watchtower-a.yaml
 
 The brief holds the scene format, the words your own packs use, and a template to start from. [docs/describe-with-ai.md](docs/describe-with-ai.md) has the details.
 
+## Whole buildings
+
+Give a footprint and a kind, and MapWriter lays out the whole building: rooms of sensible sizes, a hallway, doors that never lead through a bedroom, windows on the outside walls and furniture for each room.
+
+```yaml
+buildings:
+  - { name: Ashford Manor, kind: manor, box: [4, 3, 28, 19], front: south, path: dirt path }
+```
+
+Kinds: house, farmhouse, manor, tavern, shop, smithy, temple, guardhouse, or list the rooms yourself (`rooms: [kitchen, bedroom x2, study]`). `mapwriter new manor` makes three to choose from, and `mapwriter expand scene.yaml` writes a building out as plain rooms to edit by hand. See `examples/manor.yaml`.
+
+![Ashford Manor, laid out by the building generator and painted with the starter art](docs/images/manor-day.webp)
+
 ## A scene file
 
 Scene files are YAML, measured in 5 ft grid squares. `x` runs right and `y` runs down from the top-left corner.
@@ -146,7 +159,7 @@ See [docs/asset-packs.md](docs/asset-packs.md) for how packs are read, how to ad
 
 ## Roadmap
 
-v0.1 covers indoor scenes. v0.2 adds outdoor ground: rough soft-edged areas, paths along a line, ponds and rivers with banks, and scatter rules for trees, rocks, flowers and piles of clutter (see `examples/market.yaml` and `examples/garden-party.yaml`), plus `mapwriter pack-check` for new packs. v0.3 adds templates (`mapwriter new`) and briefs for your AI assistant (`describe`, `edit`, `apply`). Next up: picture-based tagging for any pack (v0.4), whole-place generators (v0.5), full Foundry scenes (v0.6), and a web editor plus an MCP server (v0.7). Details in [ROADMAP.md](ROADMAP.md).
+v0.1 covers indoor scenes. v0.2 adds outdoor ground: rough soft-edged areas, paths along a line, ponds and rivers with banks, and scatter rules for trees, rocks, flowers and piles of clutter (see `examples/market.yaml` and `examples/garden-party.yaml`), plus `mapwriter pack-check` for new packs. v0.3 adds templates (`mapwriter new`) and briefs for your AI assistant (`describe`, `edit`, `apply`). v0.4 reads any pack by the look of its pictures. v0.5 (in progress) adds whole-place generators, starting with buildings. Next up: full Foundry scenes (v0.6), and a web editor plus an MCP server (v0.7). Details in [ROADMAP.md](ROADMAP.md).
 
 ## Licence
 

@@ -89,7 +89,7 @@ class Plan:
 
 
 LIGHT_DEFAULTS = [  # (word, radius, colour, intensity)
-    ({"fireplace", "hearth", "campfire", "bonfire", "brazier"}, 7, (255, 150, 70), 0.9),
+    ({"fireplace", "hearth", "forge", "furnace", "campfire", "bonfire", "brazier"}, 7, (255, 150, 70), 0.9),
     ({"chandelier"}, 8, (255, 205, 140), 0.85),
     ({"lantern", "lamp", "torch", "sconce"}, 6, (255, 196, 120), 0.8),
     ({"candle", "candelabra", "candlestick"}, 4, (255, 176, 96), 0.7),

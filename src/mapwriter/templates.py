@@ -432,9 +432,46 @@ def clearing(rnd: random.Random, width=24, height=18, name="Woodland Clearing", 
     }
 
 
-TEMPLATES = {"tavern": tavern, "shop": shop, "house": house, "market": market, "clearing": clearing}
+# ------------------------------------------------------------------ generated buildings (v0.5)
+BUILDING_SIZES = {  # map size, building size, in squares
+    "manor": ((32, 24), (24, 16)), "farmhouse": ((24, 18), (16, 11)), "smithy": ((20, 16), (13, 10)),
+    "temple": ((22, 26), (14, 18)), "guardhouse": ((22, 18), (16, 12)),
+}
+
+
+def _building(kind: str):
+    def make_one(rnd: random.Random, width=None, height=None, name=None, option=0):
+        (W, H), (bw, bh) = BUILDING_SIZES[kind]
+        W, H = width or W, height or H
+        front = ["south", "east", "north"][option % 3]
+        if front in ("east", "west"):
+            bw, bh = bh, bw
+        bw, bh = min(bw, W - 4), min(bh, H - 4)
+        # leave the most room on the front side, for the path
+        x0 = (W - bw) // 2 - (1 if front == "east" else 0)
+        y0 = (H - bh) // 2 - (1 if front == "south" else 0) + (1 if front == "north" else 0)
+        x0, y0 = max(1, x0), max(1, y0)
+        title = name or {"manor": "Ashford Manor", "farmhouse": "Hollow Farm", "smithy": "The Iron Anvil",
+                         "temple": "Temple of the Dawn", "guardhouse": "North Gate Guardhouse"}[kind]
+        return {
+            "name": title, "grid": {"width": W, "height": H, "px_per_square": 140}, "ground": "grass",
+            "seed": rnd.randint(1, 999),
+            "buildings": [{"name": title, "kind": kind, "box": [x0, y0, x0 + bw, y0 + bh], "front": front,
+                           "path": "dirt path"}],
+            "scatter": [{"want": "oak tree", "in": "map", "count": 4, "cluster": 2, "spread": 3, "gap": -0.4},
+                        {"want": "bush", "in": "map", "density": 0.03, "cluster": 3, "spread": 1.2},
+                        {"want": "flowers", "in": "map", "density": 0.015, "cluster": 4, "spread": 1}],
+        }
+    make_one.__doc__ = f"A generated {kind}: rooms laid out by the building generator."
+    return make_one
+
+
+TEMPLATES = {"tavern": tavern, "shop": shop, "house": house, "market": market, "clearing": clearing,
+             **{k: _building(k) for k in BUILDING_SIZES}}
 ALIASES = {"inn": "tavern", "pub": "tavern", "store": "shop", "cottage": "house", "home": "house",
-           "market square": "market", "square": "market", "forest": "clearing", "woods": "clearing", "camp": "clearing"}
+           "market square": "market", "square": "market", "forest": "clearing", "woods": "clearing", "camp": "clearing",
+           "mansion": "manor", "farm": "farmhouse", "blacksmith": "smithy", "forge": "smithy", "church": "temple",
+           "chapel": "temple", "shrine": "temple", "barracks": "guardhouse", "jail": "guardhouse"}
 
 
 def names() -> list[str]:
@@ -458,5 +495,5 @@ def make(kind: str, option: int = 0, seed: int = 1, width: int | None = None, he
     data = fn(random.Random(f"{k}:{seed}:{option}"), **kw)
     data.setdefault("seed", seed + option)
     # Put the usual keys first, so files read the same way every time.
-    order = ["name", "grid", "seed", "ground", "style", "areas", "paths", "water", "rooms", "props", "scatter", "lights", "notes"]
+    order = ["name", "grid", "seed", "ground", "style", "buildings", "areas", "paths", "water", "rooms", "props", "scatter", "lights", "notes"]
     return {key: data[key] for key in order if key in data and data[key] not in (None, [], {})}

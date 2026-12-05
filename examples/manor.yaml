@@ -1,0 +1,18 @@
+# A generated building: MapWriter lays out the rooms, doors, windows and furniture.
+# Run `mapwriter expand examples/manor.yaml` to see it written out as plain rooms.
+name: Ashford Manor
+grid: { width: 32, height: 24, px_per_square: 140 }
+seed: 4
+ground: grass
+buildings:
+  - name: Ashford Manor
+    kind: manor
+    box: [4, 3, 28, 19]
+    front: south
+    path: dirt path
+scatter:
+  - { want: oak tree, in: map, count: 5, cluster: 2, spread: 3, gap: -0.4 }
+  - { want: bush, in: map, density: 0.03, cluster: 3, spread: 1.2 }
+  - { want: flowers, in: map, density: 0.02, cluster: 4, spread: 1 }
+notes:
+  - { at: [16, 18.5], text: "The front door is barred at dusk. The steward sleeps in the servants' room." }

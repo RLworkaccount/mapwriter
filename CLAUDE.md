@@ -22,6 +22,7 @@ src/mapwriter/
   assets/index.py    Asset, Index (scan, save/load, search, pick, tags.yaml)
   assets/look.py     picture facts from pixels (fill, colours, ink, seamless tiles, likeness); no model, no network
   assets/packcheck.py  pack-check: guess px per square, flag vague names, write mapwriter-pack.yaml
+  places/building.py v0.5 building generator: footprint + kind -> rooms, hallway, doors, windows, furniture (expanded before parsing)
   scene.py           YAML -> Scene dataclasses, with friendly SceneError messages
   geometry.py        merge walls, cut openings, reachability flood fill, outdoor Regions (rough outlines, path strips)
   plan.py            Scene + Index -> Plan (chosen art, placed props, walls, lights, warnings)
@@ -33,11 +34,11 @@ src/mapwriter/
   browse.py          `mapwriter browse`: local asset browser page (thumbnails, look-alikes, corrections -> tags.yaml)
   build.py           high-level steps used by the CLI
   cli.py             `mapwriter` command
-  templates.py       tavern, shop, house, market, clearing layouts (`mapwriter new`)
+  templates.py       tavern, shop, house, market, clearing layouts, plus generated manor, farmhouse, smithy, temple, guardhouse (`mapwriter new`)
   talk.py            briefs for the user's own AI assistant and reading replies (describe, edit, apply); never calls an AI service
   yamlout.py         scene data -> readable YAML
   testart.py         starter pack drawn in code
-examples/            tavern.yaml, chapel.yaml, market.yaml, garden-party.yaml (must render with the starter pack alone)
+examples/            tavern.yaml, chapel.yaml, market.yaml, garden-party.yaml, manor.yaml (must render with the starter pack alone)
 docs/                scene format, asset packs, describing maps to an AI
 tests/               pytest; fast (about 1 s)
 ```

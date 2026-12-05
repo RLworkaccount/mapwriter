@@ -1099,3 +1099,98 @@ def test_grade_outline_darkens_edges_of_unlined_art():
     out = apply_grade(im, g)
     assert out.getpixel((200, 43))[0] < 170 and out.getpixel((200, 200))[0] == 200
     assert out.getchannel("A").tobytes() == im.getchannel("A").tobytes()
+
+
+# ------------------------------------------------------------------ v0.5: buildings
+def _building_scene(kind, box, front="south", grid=(30, 24), **extra):
+    return {"name": "t", "grid": {"width": grid[0], "height": grid[1]}, "ground": "grass",
+            "buildings": [{"kind": kind, "box": box, "front": front, **extra}]}
+
+
+def test_buildings_fill_their_box_and_every_room_has_a_way_in(starter):
+    from mapwriter.places.building import KINDS
+    for kind in KINDS:
+        for front in ("south", "east", "north", "west"):
+            sc = parse(_building_scene(kind, [3, 3, 23, 17], front))
+            squares = {}
+            for r in sc.rooms:
+                for x in range(3, 23):
+                    for y in range(3, 17):
+                        if r.contains(x + 0.5, y + 0.5):
+                            assert (x, y) not in squares, (kind, front, r.name, squares.get((x, y)))
+                            squares[(x, y)] = r.name
+            assert len(squares) == 20 * 14, (kind, front)        # no gaps, no overlaps
+            plan = build(sc, starter)
+            assert not [w for w in plan.warnings if "no way in" in w or "not on any wall" in w], (kind, front, plan.warnings)
+
+
+def test_building_layout_is_sensible():
+    from mapwriter.places import generate
+    res = generate({"kind": "manor", "box": [0, 0, 24, 16], "front": "south"}, seed=5)
+    rooms = {r["name"]: r for r in res["rooms"]}
+    assert "Hall" in rooms and "shape" in rooms["Hall"]               # a hallway joins the rooms
+    front = [d for d in rooms["Hall"]["doors"] if d.get("kind") == "double"]
+    assert front and front[0]["from"][1] == 16                        # the front door is on the south wall
+    beds = [r for n, r in rooms.items() if "bedroom" in n.lower()]
+    assert beds and all(len(r.get("doors", [])) <= 1 for r in beds)   # nobody walks through a bedroom
+    assert any(r.get("windows") for r in beds)
+    wants = {p["want"] for p in res["props"]}
+    assert {"bed", "fireplace", "desk", "bookshelf", "cauldron"} <= wants
+    # the same seed gives the same building; another seed gives another
+    assert generate({"kind": "manor", "box": [0, 0, 24, 16]}, seed=5) == generate({"kind": "manor", "box": [0, 0, 24, 16]}, seed=5)
+    assert generate({"kind": "manor", "box": [0, 0, 24, 16]}, seed=5) != generate({"kind": "manor", "box": [0, 0, 24, 16]}, seed=6)
+
+
+def test_building_rooms_can_be_listed_and_named(starter):
+    data = _building_scene("house", [2, 2, 16, 12], rooms=["kitchen", "bedroom x2", {"name": "Old Tom's study", "type": "study"}],
+                           walls="wood wall", furnish=False)
+    sc = parse(data)
+    names = sorted(r.name for r in sc.rooms)
+    assert "Old Tom's study" in names and "Bedroom 1" in names and "Bedroom 2" in names and "Kitchen" in names
+    assert not sc.props and all(r.walls == "wood wall" for r in sc.rooms)
+    assert not build(sc, starter).warnings
+
+
+def test_two_buildings_keep_their_rooms_apart():
+    data = {"name": "t", "grid": {"width": 30, "height": 14},
+            "buildings": [{"name": "Forge", "kind": "smithy", "box": [1, 1, 12, 10]},
+                          {"name": "Hearth", "kind": "house", "box": [15, 1, 27, 10]}],
+            "props": [{"want": "chest", "in": "Hearth: Main room", "count": 1}]}
+    sc = parse(data)
+    assert all(r.name.startswith(("Forge: ", "Hearth: ")) for r in sc.rooms)
+    assert sc.room("Hearth: Main room")
+
+
+def test_building_errors_are_friendly():
+    for bad, words in [({"kind": "castle", "box": [0, 0, 9, 9]}, "No kind of building"),
+                       ({"kind": "house"}, "give a box"),
+                       ({"kind": "house", "box": [0, 0, 2, 9]}, "too small"),
+                       ({"kind": "house", "box": [0, 0, 9, 9], "front": "up"}, "front should be")]:
+        with pytest.raises(SceneError, match=words):
+            parse({"name": "t", "grid": {"width": 20, "height": 20}, "buildings": [bad]})
+
+
+def test_new_building_templates_and_expand(tmp_path, starter):
+    from mapwriter import templates
+    from mapwriter.cli import main
+    from mapwriter.yamlout import dump
+    for kind in ("manor", "farmhouse", "smithy", "temple", "guardhouse"):
+        for option in range(3):
+            data = templates.make(kind, option, seed=1)
+            assert data["buildings"]
+            plan = build(parse(data), starter)
+            assert not plan.warnings, (kind, option, plan.warnings)
+    p = tmp_path / "manor.yaml"
+    p.write_text(dump(templates.make("manor", 0)))
+    main(["expand", str(p)])
+    import yaml
+    out = yaml.safe_load((tmp_path / "manor-expanded.yaml").read_text())
+    assert "buildings" not in out and len(out["rooms"]) >= 6
+    assert parse(out).rooms
+
+
+def test_outline_of_squares():
+    from mapwriter.places.building import outline
+    tee = {(x, 0) for x in range(5)} | {(2, 1), (2, 2)}
+    pts = outline(tee)
+    assert len(pts) == 8 and (0, 0) in pts and (3, 3) in pts

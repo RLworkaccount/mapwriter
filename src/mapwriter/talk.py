@@ -95,11 +95,15 @@ def _format_reference() -> str:
 
 def guess_template(text: str) -> str | None:
     t = text.lower()
-    for word, kind in [("tavern", "tavern"), ("inn", "tavern"), ("pub", "tavern"), ("alehouse", "tavern"),
-                       ("shop", "shop"), ("store", "shop"), ("smith", "shop"), ("apothecary", "shop"),
+    for word, kind in [("manor", "manor"), ("mansion", "manor"), ("farmhouse", "farmhouse"), ("farm", "farmhouse"),
+                       ("smithy", "smithy"), ("blacksmith", "smithy"), ("forge", "smithy"),
+                       ("temple", "temple"), ("church", "temple"), ("chapel", "temple"), ("shrine", "temple"),
+                       ("guardhouse", "guardhouse"), ("guard house", "guardhouse"), ("barracks", "guardhouse"),
+                       ("jail", "guardhouse"), ("tavern", "tavern"), ("inn", "tavern"), ("pub", "tavern"), ("alehouse", "tavern"),
+                       ("shop", "shop"), ("store", "shop"), ("apothecary", "shop"),
                        ("market", "market"), ("square", "market"), ("fair", "market"),
                        ("clearing", "clearing"), ("forest", "clearing"), ("wood", "clearing"), ("camp", "clearing"), ("glade", "clearing"),
-                       ("house", "house"), ("cottage", "house"), ("home", "house"), ("farm", "house"), ("hut", "house")]:
+                       ("house", "house"), ("cottage", "house"), ("home", "house"), ("hut", "house")]:
         if re.search(rf"\b{word}", t):
             return kind
     return None
