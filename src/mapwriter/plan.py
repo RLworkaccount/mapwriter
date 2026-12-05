@@ -10,7 +10,7 @@ import math
 import random
 from dataclasses import dataclass, field
 
-from .assets.index import WET_WORDS, Asset, Index
+from .assets.index import LIT_WORDS, UNLIT_WORDS, WET_WORDS, Asset, Index
 from .geometry import (Region, distance_to_segment, grown, path_strip, rough_outline, joint_shape, light_area, merge_walls, on_wall, reachable,
                        wall_junctions)
 from .assets import naming
@@ -94,6 +94,21 @@ LIGHT_DEFAULTS = [  # (word, radius, colour, intensity)
     ({"lantern", "lamp", "torch", "sconce"}, 6, (255, 196, 120), 0.8),
     ({"candle", "candelabra", "candlestick"}, 4, (255, 176, 96), 0.7),
 ]
+
+
+HEARTH_WORDS = {"fireplace", "hearth"}
+
+
+def _fire_art(index: Index):
+    """A plain fire picture (an effect or overlay) to sit in an empty hearth, if the packs have one."""
+    if not hasattr(index, "_fire"):
+        index._fire = None
+        for kind in ("effect", "overlay"):
+            a = index.pick("fire", kind=kind)
+            if a is not None and "fire" in a.all_words and not a.all_words & HEARTH_WORDS:
+                index._fire = a
+                break
+    return index._fire
 
 
 def _auto_light(asset: Asset):
@@ -383,6 +398,15 @@ def _build(scene: Scene, index: Index) -> Plan:
             if top is not None:
                 plan.props.append(Placed(name, top, box, rot, None, max(3, pl.layer + 1), p.scale, False, p.flip, fit_rot, part="top"))
                 seated[-1][2].append(plan.props[-1])
+            # a fireplace drawn without a fire (most are) gets a fire from the pack's effects
+            if a is not None and top is None and p.light is not False and a.all_words & HEARTH_WORDS \
+                    and not a.all_words & (LIT_WORDS | UNLIT_WORDS) and not set(naming.words(name)) & UNLIT_WORDS:
+                fire = _fire_art(index)
+                if fire is not None:
+                    cx, cy = pl.centre
+                    k = 0.35 * min(x1 - x0, y1 - y0) + 0.25
+                    plan.props.append(Placed("fire", fire, (cx - k, cy - k, cx + k, cy + k), rot, None,
+                                             max(3, pl.layer + 1), 1.0, False, False, 0.0, part="top"))
             # automatic lights from candles, lanterns, fireplaces
             if a is not None and a.emits_light and p.light is not False:
                 r, c, inten = _auto_light(a)

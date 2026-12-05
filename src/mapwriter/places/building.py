@@ -1137,7 +1137,7 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
                 break
         f.corner("lantern")
     elif k == "cell":
-        f.corner("sack", label="straw")
+        f.corner("grain sack", label="straw")
     if k in HUNG_LIGHTS and area >= 24:
         seen = []
         for (x, y) in sorted(room.squares, key=lambda q: (q[1], q[0])):
@@ -1174,11 +1174,11 @@ def _pews(room: Made, f: Furnisher, ctx):
         for a, b in lanes:
             if a < ((x0 if ns else y0) + 1) or b > ((x1 if ns else y1) - 1):
                 continue
-            # pews art is drawn two or three squares long: a long row is two pews end to end,
+            # pew art is drawn two squares long: a long row is two pews end to end,
             # not one short picture floating in a long slot
             n = b - a
-            parts = [2] * (n // 2) if n % 2 == 0 else [2] * ((n - 3) // 2) + [3]
-            c = a
+            parts = [2] * (n // 2)
+            c = a if (b - a) % 2 == 0 or (a + b) / 2 > mid else a + 1   # an odd square goes by the wall
             for part in parts:
                 if alt_side == "north":
                     box = (c, y0 + row, c + part, y0 + row + 1)

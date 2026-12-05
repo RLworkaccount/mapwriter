@@ -1398,12 +1398,29 @@ def test_trees_keep_their_canopy_off_walls(starter):
 
 
 def test_plain_tables_and_sacks_beat_cloths_and_food():
-    names = ["Furniture/Table_Cloth_Red_2x1.webp", "Furniture/Table_Wood_Rectangle_A_2x1.webp",
-             "Food/Sack_Lemons_1x1.webp", "Containers/Sack_Plain_A_1x1.webp"]
+    names = ["Furniture/Table_Cloth_Red_2x1.webp", "Furniture/Tables/Covers/Table_Cover_Linen_Blue_3x2.webp",
+             "Furniture/Table_Wood_Rectangle_A_2x1.webp",
+             "Food/Sack_Lemons_1x1.webp", "Storage/Sack_Open_Coal_A_1x1.webp", "Storage/Sack_Open_Grain_A_1x1.webp",
+             "Floors/Shack_Planks_Walnut_C2.webp", "Floors/Wooden_Boards_Q_Walnut.jpg",
+             "Wild/Plants/Plant_Green_Q4_1x1.webp", "Decor/Pots/Potted_Plant_C2_1x1.webp"]
     idx = Index([describe(n, "P", "/p") for n in names])
     assert idx.pick("table").name == "Table_Wood_Rectangle_A_2x1.webp"
-    assert idx.pick("sack").name == "Sack_Plain_A_1x1.webp"
     assert idx.pick("sack of lemons").name == "Sack_Lemons_1x1.webp"
+    assert idx.pick("grain sack").name == "Sack_Open_Grain_A_1x1.webp"
+    assert idx.pick("walnut wood planks", kind="floor").name == "Wooden_Boards_Q_Walnut.jpg"
+    assert idx.pick("potted plant").name == "Potted_Plant_C2_1x1.webp"
+
+
+def test_empty_fireplaces_get_a_fire(tmp_path):
+    names = ["Hearths/Fireplace_Brick_Plain_A_1x2.webp", "Effects/Fire/Fire_Yellow_B2_1x1.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    sc = parse({"name": "f", "grid": {"width": 6, "height": 6}, "ground": None,
+                "props": [{"want": "fireplace", "at": [2, 0], "size": [2, 1]},
+                          {"want": "fireplace", "at": [2, 4], "size": [2, 1], "light": False}]})
+    plan = build(sc, idx)
+    fires = [p for p in plan.props if p.want == "fire"]
+    assert len(fires) == 1 and fires[0].asset.name == "Fire_Yellow_B2_1x1.webp"
+    assert fires[0].layer >= 3 and 2 < fires[0].centre[0] < 4 and fires[0].centre[1] < 1
 
 
 def test_pews_come_in_short_pieces():

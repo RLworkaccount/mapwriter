@@ -35,13 +35,13 @@ OFF_WORDS = {"broken", "damaged", "derelict", "ruin", "ruins", "wrecked", "destr
              "abandoned", "hole", "holes", "holed", "moss", "mossy", "overgrown", "scorched", "charred", "burned",
              "scorch", "blood", "bloody", "gore", "torture", "tnt", "gunpowder", "explosive", "explosives", "bomb",
              "alchemy", "alchemical", "alchemist", "potion", "mattress", "bedroll", "lava", "magma", "molten",
-             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth"}
+             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth", "shack", "cover", "covers"}
 # What a container holds: a plain 'sack' or 'crate' is not a sack of lemons (which reads as gold).
 CONTAINER_WORDS = {"sack", "bag", "crate", "barrel", "basket", "box", "chest", "bucket", "jar", "pot"}
 CONTENT_WORDS = {"lemon", "lemons", "apple", "apples", "orange", "oranges", "fruit", "fruits", "vegetable", "vegetables",
                  "potato", "potatoes", "carrot", "carrots", "onion", "onions", "cabbage", "fish", "meat", "grain",
                  "flour", "gold", "coin", "coins", "gem", "gems", "treasure", "fruit", "berries", "grapes", "pear",
-                 "pears", "corn", "wheat", "rice", "beans", "salt", "spice", "spices", "ore"}
+                 "pears", "corn", "wheat", "rice", "beans", "salt", "spice", "spices", "ore", "coal"}
 # Light sources look best lit: a fireplace with a fire in it, not a cold grate.
 LIT_WORDS = {"lit", "fire", "burning", "flame", "flames", "flaming", "glow", "glowing"}
 UNLIT_WORDS = {"unlit", "cold", "empty", "extinguished", "off", "out"}
@@ -626,8 +626,9 @@ class Index:
                 s = 5.0                     # only a word guessed from the picture
             if head_opts & name_words:
                 s += 3
-            if head in first:               # named for the thing itself: Dirt_A_01, not Stone_Floor_Dirt
-                s += 3
+            if head in first or (first & (asked - {head}) and head in name_words):
+                s += 3                      # named for the thing itself: Dirt_A_01, not Stone_Floor_Dirt;
+                                            # Potted_Plant_* for 'potted plant'
             elif first & head_opts:         # ...or for a near word: Box_* when asked for a crate
                 s += 1
             if head in name_words and (name_words & head_opts) - {head} - asked:

@@ -19,7 +19,9 @@ A scene asks for things in plain words (`oak tree`, `dirt path`, `crate`). The l
 - plain versions over seasonal or special ones: a `tree` is not a Christmas tree, an autumn-red tree or a Feywild bush unless the scene says so (`christmas tree`, `red tree`), and plants come green unless a colour is named;
 - for a floor, the ground rather than the route: `dirt path` and `dirt road` look for dirt, so FA's `*_Path` strips are not used as paths;
 - sound, ordinary versions over wrecked, grim or look-alike ones: `walnut planks` is not a derelict floor with holes and moss, `barrel` is not a barrel of gunpowder or a torture barrel, `cauldron` is not an alchemy set, `bed` is not a bare mattress, `plant` is not moss, and `stone tiles` are not lava. Ask for them by name (`tnt barrel`, `mossy planks`) and they come back;
-- for light sources, the lit version: a `fireplace` has a fire in it unless the scene asks for an `unlit fireplace`.
+- a `table` is a table, not a tablecloth or table cover; a `sack` or `crate` is not one full of lemons, coal or gold unless the contents are named (`grain sack`);
+- files named for the whole phrase: `potted plant` finds `Potted_Plant_*` before a wild `Plant_*`;
+- for light sources, the lit version: a `fireplace` has a fire in it unless the scene asks for an `unlit fireplace`. When the pack's fireplaces are all drawn empty, MapWriter lays the pack's own fire effect (a file with `fire` in its name, in an effects or overlay folder) over the hearth. A prop with `light: false` stays cold.
 
 Scatter rules choose one family of art (all of `Tree_Green_*`, say) and vary the copies inside it, so a wood doesn't mix summer and autumn trees. Flowers may mix colours. When a copy is too big to fit anywhere, the next size down from the same pack is tried (a smaller tree).
 
