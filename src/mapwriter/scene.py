@@ -519,7 +519,7 @@ def parse(data: dict, source: str | None = None) -> Scene:
     lt = data.get("lighting") or {}
     if "versions" in lt:
         sc.versions = list(lt["versions"])
-    for v in ("day", "night"):
+    for v in dict.fromkeys(["day", "night", *sc.versions]):     # every listed version, sunset too
         if v in lt and isinstance(lt[v], dict) and "ambient" in lt[v]:
             sc.ambient[v] = colour(lt[v]["ambient"])
     for v in sc.versions:

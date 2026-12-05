@@ -621,6 +621,16 @@ def test_uvtt_per_version_lights_and_ambient(starter):
     assert night["environment"]["ambient_light"] == "ff3c4678"
 
 
+def test_extra_version_keeps_its_own_ambient(starter):
+    from mapwriter.export.uvtt import uvtt_data
+    sc = parse({"name": "d", "grid": {"width": 10, "height": 8},
+                "lighting": {"versions": ["day", "sunset", "night"], "sunset": {"ambient": [236, 168, 120]}}})
+    assert sc.ambient["sunset"] == (236, 168, 120)                     # was dropped for plain grey before
+    assert uvtt_data(build(sc, starter), None, version="sunset")["environment"]["ambient_light"] == "ffeca878"
+    sc = parse({"name": "d", "grid": {"width": 10, "height": 8}, "lighting": {"versions": ["day", "dusk"]}})
+    assert sc.ambient["dusk"] == (200, 200, 200)                       # no ambient given: neutral grey, as before
+
+
 def test_sketch_light_rings_optional(starter):
     from mapwriter.render.sketch import sketch
     sc = parse({"name": "l", "grid": {"width": 8, "height": 8}, "lights": [{"at": [4, 4], "radius": 3}]})
