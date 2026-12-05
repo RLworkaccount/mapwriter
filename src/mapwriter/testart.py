@@ -482,24 +482,25 @@ def stairs(n=3, wood=(132, 90, 54)):
 
 # ------------------------------------------------------------------ dungeon pieces (v0.5)
 def sarcophagus(stone=(150, 146, 138)):
-    """A stone coffin with a carved lid, one square wide and two long."""
-    im = _new(1, 2); d = ImageDraw.Draw(im); s = S * SS
-    d.polygon([(s * .2, s * .08), (s * .8, s * .08), (s * .9, s * .5), (s * .82, s * 1.92), (s * .18, s * 1.92), (s * .1, s * .5)],
+    """A stone coffin with a carved lid on a low plinth, two squares wide and three long."""
+    im = _new(2, 3); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .12, s * .12, s * 1.88, s * 2.88], fill=_shade(stone, .7) + (255,), outline=_shade(stone, .4) + (255,), width=12)
+    d.polygon([(s * .55, s * .3), (s * 1.45, s * .3), (s * 1.62, s * .95), (s * 1.42, s * 2.7), (s * .58, s * 2.7), (s * .38, s * .95)],
               fill=stone + (255,), outline=_shade(stone, .45) + (255,), width=12)
-    d.polygon([(s * .3, s * .22), (s * .7, s * .22), (s * .76, s * .55), (s * .7, s * 1.78), (s * .3, s * 1.78), (s * .24, s * .55)],
+    d.polygon([(s * .7, s * .5), (s * 1.3, s * .5), (s * 1.42, s * 1.0), (s * 1.28, s * 2.5), (s * .72, s * 2.5), (s * .58, s * 1.0)],
               fill=_shade(stone, 1.12) + (255,), outline=_shade(stone, .7) + (255,), width=6)
-    d.ellipse([s * .38, s * .3, s * .62, s * .54], fill=_shade(stone, .85) + (255,))
-    d.line([s * .5, s * .7, s * .5, s * 1.5], fill=_shade(stone, .7) + (255,), width=8)
-    d.line([s * .36, s * .9, s * .64, s * .9], fill=_shade(stone, .7) + (255,), width=8)
+    d.ellipse([s * .82, s * .62, s * 1.18, s * .98], fill=_shade(stone, .85) + (255,))
+    d.line([s, s * 1.2, s, s * 2.3], fill=_shade(stone, .7) + (255,), width=10)
+    d.line([s * .8, s * 1.5, s * 1.2, s * 1.5], fill=_shade(stone, .7) + (255,), width=10)
     return _done(im)
 
 
 def statue(stone=(170, 168, 160)):
-    """A figure on a square plinth, seen from above."""
-    im = _new(1, 1); d = ImageDraw.Draw(im); s = S * SS
-    d.rectangle([s * .1, s * .1, s * .9, s * .9], fill=_shade(stone, .8) + (255,), outline=_shade(stone, .45) + (255,), width=10)
-    d.ellipse([s * .22, s * .3, s * .78, s * .72], fill=stone + (255,), outline=_shade(stone, .55) + (255,), width=8)
-    d.ellipse([s * .38, s * .36, s * .62, s * .6], fill=_shade(stone, 1.15) + (255,), outline=_shade(stone, .6) + (255,), width=6)
+    """A robed figure on a square plinth, seen from above, two squares across."""
+    im = _new(2, 2); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .2, s * .2, s * 1.8, s * 1.8], fill=_shade(stone, .78) + (255,), outline=_shade(stone, .45) + (255,), width=12)
+    d.ellipse([s * .45, s * .55, s * 1.55, s * 1.5], fill=stone + (255,), outline=_shade(stone, .55) + (255,), width=10)
+    d.ellipse([s * .74, s * .7, s * 1.26, s * 1.22], fill=_shade(stone, 1.15) + (255,), outline=_shade(stone, .6) + (255,), width=8)
     return _done(im)
 
 
@@ -665,12 +666,12 @@ def build_pack(out_dir: str | Path) -> int:
     save("Structures/Wells/Well_Stone_Base_2x2.png", well_base())
     save("Structures/Wells/Well_Stone_Top_2x2.png", well_top())
     D = "Dungeon"
-    save(f"{D}/Tombs/Sarcophagus_Stone_Gray_1x2.png", sarcophagus())
-    save(f"{D}/Statues/Statue_Stone_Gray_1x1.png", statue())
+    save(f"{D}/Tombs/Sarcophagus_Stone_Gray_2x3.png", sarcophagus())
+    save(f"{D}/Statues/Statue_Stone_Gray_2x2.png", statue())
     save(f"{D}/Pillars/Pillar_Stone_Gray_1x1.png", pillar())
     save(f"{D}/Bones/Bones_Pile_1x1.png", bones(1))
     save(f"{D}/Rubble/Rubble_Stone_Gray_1x1.png", rubble(seed=2))
     save(f"{D}/Mining/Minecart_Ore_1x2.png", mine_cart())
-    save(f"{C}/Lightsources/Torch_Wall_Iron_1x1.png", torch())
+    save(f"{C}/Lightsources/Sconce_Torch_Iron_1x1.png", torch())
     save("Textures/Stone_Floors/Stone_Rough_Dark.jpg", rough_stone())
     return sum(1 for p in out.rglob("*") if p.suffix in (".png", ".jpg"))

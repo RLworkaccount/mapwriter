@@ -1459,7 +1459,7 @@ def test_dungeon_rooms_corridors_and_notes(starter):
     texts = " ".join(n.text for n in sc.notes)
     assert "Secret door" in texts and "Locked door" in texts and texts.count("Trap:") == 2
     wants = {p.want for p in sc.props}
-    assert {"sarcophagus", "stairs", "candle"} <= wants
+    assert {"sarcophagus", "stone stairs", "candle", "sconce", "rubble"} <= wants
     assert expand(_dungeon_scene()) == expand(_dungeon_scene())     # same seed, same dungeon
 
 
@@ -1488,3 +1488,17 @@ def test_dungeon_errors_and_template(tmp_path, starter):
     assert data["dungeons"][0]["theme"] == "crypt"
     plan = build(parse(data), starter)
     assert not plan.warnings
+
+
+def test_bones_statues_and_secret_doors_paint_as_wall(starter):
+    names = ["Tools/Surgery/Bone_Saw_Iron_A_1x1.webp", "Spooky/Decor/Bones/Skeletons/Bones_Grey_Heap_B2_2x2.webp",
+             "Decor/Busts/Statue_Bust_Marble_C1_1x1.webp", "Structures/Statues/Statue_Marble_Knight_B_2x2.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    assert idx.pick("bones", size=(1, 1)).name == "Bones_Grey_Heap_B2_2x2.webp"
+    assert idx.pick("statue", size=(1, 1)).name == "Statue_Marble_Knight_B_2x2.webp"
+    sc = parse({"name": "s", "grid": {"width": 10, "height": 6}, "ground": None,
+                "rooms": [{"name": "A", "box": [1, 1, 5, 5], "doors": [{"wall": "east", "at": 2, "kind": "secret"}]},
+                          {"name": "B", "box": [5, 1, 9, 5], "doors": [{"wall": "south", "at": 6}]}]})
+    plan = build(sc, starter)
+    painted = [s for ws in plan.wall_sets for s in ws.segs]
+    assert any(x0 == x1 == 5 and min(y0, y1) <= 2 and max(y0, y1) >= 3 for x0, y0, x1, y1 in painted)

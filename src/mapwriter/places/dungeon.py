@@ -38,28 +38,28 @@ THEMES = {
                     entrance="guard post", hubs=["guard room", "hall"],
                     rooms=["store room", "barracks", "shrine", "kennel", "armoury"],
                     leaves=["treasure room", "cell", "store room"],
-                    traps=["pit trap under a false floor (DC 13 to spot, 2d6 falling)",
-                           "darts from the walls (DC 13 to spot, 1d4+2 each)",
-                           "tripwire and alarm bell (DC 12 to spot)"]),
+                    traps=[("corridor", "pit trap under a false floor (DC 13 to spot, 2d6 falling)"),
+                           ("corridor", "darts from the walls (DC 13 to spot, 1d4+2 each)"),
+                           ("door", "tripwire and alarm bell across the doorway (DC 12 to spot)")]),
     "crypt": dict(floor="grey flagstones", corridor="grey flagstones", door="iron door", arch=0.35,
                   entrance="antechamber", hubs=["hall of the dead", "shrine"],
                   rooms=["burial chamber", "ossuary", "burial chamber"],
                   leaves=["tomb", "burial chamber", "ossuary"],
-                  traps=["poison needle in a coffin lid (DC 15 to spot, 2d10 poison)",
-                         "falling stone block (DC 14 to spot, 4d10 bludgeoning)",
-                         "glyph of warding on the floor (DC 15 to spot)"]),
+                  traps=[("coffin", "poison needle in this coffin's lid (DC 15 to spot, 2d10 poison)"),
+                         ("corridor", "falling stone block (DC 14 to spot, 4d10 bludgeoning)"),
+                         ("door", "glyph of warding on the threshold (DC 15 to spot)")]),
     "prison": dict(floor="grey flagstones", corridor="grey flagstones", door="iron door", arch=0.1,
                    entrance="gatehouse", hubs=["guard room", "cell block"],
                    rooms=["interrogation room", "store room", "barracks", "warden's office"],
                    leaves=["cell", "cell", "cell", "oubliette"],
-                   traps=["alarm bell on the door (DC 12 to spot)",
-                          "spiked pit in front of the cell (DC 13 to spot, 2d10 piercing)"]),
+                   traps=[("door", "alarm bell on the door (DC 12 to spot)"),
+                          ("corridor", "spiked pit in the floor (DC 13 to spot, 2d10 piercing)")]),
     "mine": dict(floor="rough stone", corridor="rough stone", door="wood door", arch=0.7,
                  entrance="mine entrance", hubs=["main gallery", "camp"],
                  rooms=["workings", "ore store", "workings", "tool store"],
                  leaves=["dig site", "collapsed tunnel", "workings"],
-                 traps=["loose ceiling (DC 13 to spot, 3d6 bludgeoning)",
-                        "pocket of bad air (DC 12 Constitution save or poisoned)"]),
+                 traps=[("corridor", "loose ceiling (DC 13 to spot, 3d6 bludgeoning)"),
+                        ("room", "pocket of bad air (DC 12 Constitution save or poisoned)")]),
 }
 THEME_ALIASES = {"tomb": "crypt", "catacomb": "crypt", "catacombs": "crypt", "barrow": "crypt",
                  "jail": "prison", "gaol": "prison", "dungeons": "dungeon", "lair": "dungeon",
@@ -277,19 +277,18 @@ def _edge(a, b):
 def _furnish(theme: str, kind: str, f: Furnisher, rnd, area: int):
     k = kind
     if k in ("burial chamber",):
-        for _ in range(max(1, area // 10)):
-            if f.against("sarcophagus", 1, 2, margin=1) is None:
+        for _ in range(max(1, area // 14)):
+            if f.against("sarcophagus", 2, 3, margin=1) is None:
                 break
         f.corner("candle"); f.corner("bones")
     elif k == "tomb":
-        t = f.middle("sarcophagus", 1, 2, margin=1)
+        t = f.middle("sarcophagus", 2, 3, margin=1) or f.against("sarcophagus", 2, 3)
         f.near(t, "candle"); f.near(t, "candle")
-        f.corner("chest", label="grave goods"); f.corner("statue")
+        f.corner("chest", label="grave goods"); _statue(f)
     elif k == "ossuary":
-        for _ in range(max(2, area // 6)):
+        for _ in range(max(3, area // 5)):
             if f.against("bones") is None:
                 break
-        f.against("shelf", 3, 1, tall=True) or f.against("shelf", 2, 1, tall=True)
     elif k in ("hall of the dead", "hall", "main gallery"):
         xs = [s[0] for s in f.sq]; ys = [s[1] for s in f.sq]
         if max(xs) - min(xs) >= 5 and max(ys) - min(ys) >= 4:
@@ -299,15 +298,15 @@ def _furnish(theme: str, kind: str, f: Furnisher, rnd, area: int):
                     sq = {s}
                     if f._free(sq) and f._keeps_way(sq):
                         f._add("pillar", (x, y, x + 1, y + 1))
-        f.corner("statue" if theme == "crypt" else "barrel")
+        _statue(f) if theme == "crypt" else f.corner("barrel")
         if k == "main gallery":
             f.against("minecart", 1, 2); f.corner("crate")
     elif k == "shrine":
         alt = f.against("altar", 2, 1, prefer="centre")
         f.near(alt, "candle", front=False); f.near(alt, "candle", front=False)
-        f.corner("statue")
+        _statue(f)
     elif k in ("antechamber",):
-        f.corner("statue"); f.corner("statue")
+        _statue(f); _statue(f)
     elif k in ("guard room", "guard post", "gatehouse"):
         f.table_set(margin=0)
         f.against("weapon rack", 2, 1, tall=True)
@@ -344,7 +343,7 @@ def _furnish(theme: str, kind: str, f: Furnisher, rnd, area: int):
         f.corner("cage"); f.corner("cage"); f.corner("bones")
     elif k == "treasure room":
         c = f.middle("chest", 1, 1, margin=1, label="treasure")
-        f.near(c, "chest"); f.corner("statue")
+        f.near(c, "chest"); _statue(f)
     elif k in ("workings", "dig site"):
         for _ in range(max(2, area // 8)):
             if f.corner("rubble") is None and f.against("rubble") is None:
@@ -364,7 +363,14 @@ def _furnish(theme: str, kind: str, f: Furnisher, rnd, area: int):
         f.corner("crate"); f.corner("barrel")
 
 
-LIT = {"crypt": "candle", "prison": "torch", "mine": "lantern", "dungeon": "torch"}
+LIT = {"crypt": "sconce", "prison": "torch", "mine": "lantern", "dungeon": "torch"}
+STAIRS = {"crypt": "stone stairs", "prison": "stone stairs", "mine": "wood stairs", "dungeon": "stone stairs"}
+RUBBLE = {"crypt": 30, "dungeon": 24, "mine": 12, "prison": 0}      # a heap of rubble per this many squares
+
+
+def _statue(f):
+    """A statue on its plinth, two squares across, against a wall or in a corner."""
+    return f.against("statue", 2, 2) or f.corner("statue")
 CLUTTER = {"crypt": ["bones", "rubble", "bones"], "prison": ["bones", "sack", "barrel"],
            "mine": ["rubble", "rock", "crate", "rubble"], "dungeon": ["rubble", "bones", "crate", "barrel"]}
 
@@ -507,19 +513,8 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
     rnd.shuffle(plain)
     for d in plain[:max(0, n_locked)]:
         notes.append({"at": _mid(d), "text": f"Locked door into {names[d[0]]} (DC 15 to pick, DC 18 to force)."})
-    traps = list(th["traps"])
-    spots = [d for d in plain[n_locked:]] + [None] * 2
-    rnd.shuffle(spots)
-    for k in range(max(0, n_traps)):
-        what_trap = traps[k % len(traps)]
-        d = next((s for s in spots if s is not None), None)
-        if d is not None:
-            spots.remove(d)
-            notes.append({"at": [d[2][0] + 0.5, d[2][1] + 0.5], "text": f"Trap: {what_trap}."})
-        elif corridor:
-            s = rnd.choice(sorted(corridor))
-            notes.append({"at": [s[0] + 0.5, s[1] + 0.5], "text": f"Trap: {what_trap}."})
-
+    trap_doors = plain[n_locked:]
+    rnd.shuffle(trap_doors)
     # corridors, as simple pieces joined by archways
     pieces = _pieces(corridor, path_order)
     pname = "Tunnel" if theme == "mine" else "Corridor"
@@ -579,22 +574,27 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
         f = Furnisher(made, inside, door_sq, set(), random.Random(f"{rnd.random()}"))
         if not stairs_done:
             # the way in: stairs up, in the entrance room if it has space, else the next room
-            for put in (lambda: f.against("stairs", 1, 3, sides=(entrance,), label="stairs up"),
-                        lambda: f.against("stairs", 1, 3, label="stairs up"),
-                        lambda: f.middle("stairs", 1, 3, margin=0, label="stairs up"),
-                        lambda: f.against("stairs", 1, 2, label="stairs up")):
+            st = STAIRS[theme]
+            for put in (lambda: f.against(st, 1, 3, sides=(entrance,), label="stairs up"),
+                        lambda: f.against(st, 1, 3, label="stairs up"),
+                        lambda: f.middle(st, 1, 3, margin=0, label="stairs up"),
+                        lambda: f.against(st, 1, 2, label="stairs up")):
                 if put() is not None:
                     stairs_done = True
                     break
         if spec.get("furnish", True) not in (False, "no", "none"):
             _furnish(theme, kinds_[i], f, rnd, len(sq))
+            if RUBBLE[theme]:
+                for _ in range(len(sq) // RUBBLE[theme]):
+                    if f.corner("rubble") is None and f.against("rubble") is None:
+                        break
             # big rooms that came out bare get some of the theme's clutter by the walls
             want = len(sq) // 12 - len(f.props)
             for k in range(max(0, want)):
                 c = CLUTTER[theme][k % len(CLUTTER[theme])]
                 if f.corner(c) is None and f.against(c) is None:
                     break
-            if len(sq) >= 12 and not any(p["want"] in ("candle", "lantern", "torch") for p in f.props):
+            if len(sq) >= 12 and not any(p["want"] in ("candle", "lantern", "torch", "sconce") for p in f.props):
                 f.corner(LIT[theme])
         props += f.props
     # a torch (or candle, or lantern) on the corridor wall every few squares
@@ -609,6 +609,28 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
             if rot[side]:
                 p["rot"] = rot[side]
             props.append(p)
+    # traps, each where it belongs: by a coffin, on a doorway, in a corridor or a room
+    traps = list(th["traps"])
+    coffins = [p for p in props if p["want"] == "sarcophagus"]
+    rnd.shuffle(coffins)
+    for k in range(max(0, n_traps)):
+        where, text = traps[k % len(traps)]
+        at = None
+        if where == "coffin" and coffins:
+            p = coffins.pop()
+            at = [p["at"][0] + p["size"][0] / 2, p["at"][1] + p["size"][1] / 2]
+        elif where == "door" and trap_doors:
+            d = trap_doors.pop()
+            at = _mid(d)
+        elif where == "room" and len(rooms) > 1:
+            sq = sorted(rooms[rnd.randrange(1, len(rooms))])
+            x, y = sq[len(sq) // 2]
+            at = [x + 0.5, y + 0.5]
+        if at is None and corridor:
+            x, y = rnd.choice(sorted(corridor))
+            at = [x + 0.5, y + 0.5]
+        if at is not None:
+            notes.append({"at": at, "text": f"Trap: {text}."})
     return {"rooms": out_rooms, "props": [p for p in props if not p["want"].startswith("_")],
             "lights": lights, "notes": notes}
 

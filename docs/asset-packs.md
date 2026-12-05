@@ -20,6 +20,7 @@ A scene asks for things in plain words (`oak tree`, `dirt path`, `crate`). The l
 - for a floor, the ground rather than the route: `dirt path` and `dirt road` look for dirt, so FA's `*_Path` strips are not used as paths;
 - sound, ordinary versions over wrecked, grim or look-alike ones: `walnut planks` is not a derelict floor with holes and moss, `barrel` is not a barrel of gunpowder or a torture barrel, `cauldron` is not an alchemy set, `bed` is not a bare mattress, `plant` is not moss, and `stone tiles` are not lava. Ask for them by name (`tnt barrel`, `mossy planks`) and they come back;
 - a `table` is a table, not a tablecloth or table cover; a `sack` or `crate` is not one full of lemons, coal or gold unless the contents are named (`grain sack`);
+- the thing, not a tool or a likeness of it: `bones` are not a bone saw, a `statue` is not a bust, and bones in a horror folder still count as plain bones;
 - files named for the whole phrase: `potted plant` finds `Potted_Plant_*` before a wild `Plant_*`;
 - for light sources, the lit version: a `fireplace` has a fire in it unless the scene asks for an `unlit fireplace`. When the pack's fireplaces are all drawn empty, MapWriter lays the pack's own fire effect (a file with `fire` in its name, in an effects or overlay folder) over the hearth. A prop with `light: false` stays cold.
 

@@ -307,7 +307,8 @@ def _build(scene: Scene, index: Index) -> Plan:
     plan.light_walls = merge_walls(solid_raw, [o for o, _ in plan.openings
                                                if o.kind in ("window", "arch") or o.open])
     for ws in plan.wall_sets:
-        ws.segs = merge_walls(ws.raw, cut)
+        # a secret door is painted as plain wall: only the Foundry file and the key show it
+        ws.segs = merge_walls(ws.raw, [o for o in cut if o.kind != "secret"])
         ws.joints = _wall_joints(ws.segs, ws.asset, index)
     plan.wall_joints = [j for ws in plan.wall_sets for j in ws.joints]
 

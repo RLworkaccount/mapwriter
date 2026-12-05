@@ -35,7 +35,14 @@ OFF_WORDS = {"broken", "damaged", "derelict", "ruin", "ruins", "wrecked", "destr
              "abandoned", "hole", "holes", "holed", "moss", "mossy", "overgrown", "scorched", "charred", "burned",
              "scorch", "blood", "bloody", "gore", "torture", "tnt", "gunpowder", "explosive", "explosives", "bomb",
              "alchemy", "alchemical", "alchemist", "potion", "mattress", "bedroll", "lava", "magma", "molten",
-             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth", "shack", "cover", "covers"}
+             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth", "shack", "cover", "covers", "bust", "busts"}
+# Themes some things belong to: bones in a 'horror' folder are just bones.
+THEME_OK = {"horror": {"bone", "skull", "skeleton", "coffin", "sarcophagus", "grave", "gravestone", "tombstone", "crypt"}}
+# A tool named for what it works on: a bone saw is not bones.
+TOOL_WORDS = {"saw", "saws", "chisel", "tongs", "pliers", "mould", "mold"}
+# Words that are the thing itself for some heads: bones are not 'grim' when bones are asked for.
+OFF_OK = {"bone": {"skeleton", "skeletons", "corpse", "skull"}, "skull": {"skeleton", "skeletons"},
+          "skeleton": {"bone", "corpse"}}
 # What a container holds: a plain 'sack' or 'crate' is not a sack of lemons (which reads as gold).
 CONTAINER_WORDS = {"sack", "bag", "crate", "barrel", "basket", "box", "chest", "bucket", "jar", "pot"}
 CONTENT_WORDS = {"lemon", "lemons", "apple", "apples", "orange", "oranges", "fruit", "fruits", "vegetable", "vegetables",
@@ -633,7 +640,7 @@ class Index:
                 s += 1
             if head in name_words and (name_words & head_opts) - {head} - asked:
                 s -= 1.5                    # 'Chair - Armchair' is a kind of chair, not a plain one
-            if themes and not themes & asked:     # a Christmas tree sits in Holidays: asking for one is enough
+            if themes and not themes & asked and not any(head_opts & THEME_OK.get(t, set()) for t in themes):     # a Christmas tree sits in Holidays: asking for one is enough
                 s -= 3
             if aw & WET_WORDS and not asked & WET_WORDS and head not in WET_WORDS:
                 s -= 2.5                    # a rock in a river, drawn with its foam: not for dry ground
@@ -668,9 +675,11 @@ class Index:
             elif size_word and a.footprint:
                 area = a.footprint[0] * a.footprint[1]
                 s += min(3.0, 0.5 * area) if size_word > 0 else (2.0 if area == 1 else -0.5 * area)
-            off = (aw & OFF_WORDS) - asked
+            off = (aw & OFF_WORDS) - asked - set().union(*(OFF_OK.get(h, set()) for h in head_opts))
             if off:
                 s -= 4
+            if (name_words & TOOL_WORDS) - asked:
+                s -= 8                      # never the thing itself
             if head_opts & CONTAINER_WORDS and (aw & CONTENT_WORDS) - asked:
                 s -= 2
             if head_opts & LIGHT_WORDS and not asked & UNLIT_WORDS:

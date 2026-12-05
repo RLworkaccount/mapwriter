@@ -195,11 +195,7 @@ class Painter:
             X0, Y0 = cv.P(*o.a); X1, Y1 = cv.P(*o.b)
             L = abs(X1 - X0) + abs(Y1 - Y0)
             if o.kind == "arch":
-                im = Image.new("RGBA", (L + t, t), (0, 0, 0, 0))
-                d = ImageDraw.Draw(im)
-                d.rectangle([t // 2, t // 4, L + t // 2, t - t // 4], fill=(110, 104, 96, 80))
-                for cx in (0, L):
-                    d.rectangle([cx, 0, cx + t, t - 1], fill=(84, 80, 84, 255), outline=(40, 38, 44, 255), width=2)
+                continue              # an open gap: the wall ends either side are enough
             elif o.kind == "secret":
                 continue              # drawn as plain wall; the export still has the door
             else:

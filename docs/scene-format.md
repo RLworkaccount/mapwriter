@@ -173,7 +173,8 @@ dungeons:
 ```
 
 - Rooms are named for the theme: a crypt has an antechamber, a hall of the dead, a shrine, burial chambers, ossuaries and a tomb; a prison a gatehouse, guard room, cell block, cells, an interrogation room and the warden's office; a mine an entrance, a main gallery, workings, dig sites, an ore store and a camp; a plain dungeon guard rooms, store rooms, barracks, a shrine, an armoury and a treasure room. Rooms with three or more ways in become the halls; dead ends become cells, tombs and treasure rooms.
-- Secret doors go on corridors that make a loop, so nothing is reached only through one, or else on a dead-end room's only door (a hidden room). Every room can be reached from the stairs.
+- Traps sit where they belong: a needle trap on a coffin, a glyph on a doorway, a falling block in a corridor.
+- Secret doors are painted as plain wall (the Foundry file has them as plain wall too; turn one into a secret door in Foundry). They go on corridors that make a loop, so nothing is reached only through one, or else on a dead-end room's only door (a hidden room). Every room can be reached from the stairs.
 - Corridors are rooms named `Corridor` (or `Tunnel` in a mine) with `label: false`, cut into simple pieces that meet at open archways.
 - `shapes: false` keeps every room rectangular; `floor:` and `corridor_floor:` set the floors; `door:` the usual door art; `walls:` the wall art; `furnish: false` leaves the rooms empty; `seed:` another layout.
 - `mapwriter new crypt` (or `prison`, `mine`, `dungeon`) makes three to choose from; `mapwriter expand` writes the dungeon out as plain rooms. See `examples/crypt.yaml`.
