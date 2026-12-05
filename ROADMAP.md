@@ -7,8 +7,8 @@ The aim: a map studio you talk to. Describe a place, pick from a few layouts, ed
 | **v0.1** | Foundations (done) | Asset index with FA and generic naming, scene files, checks, sketch, painter with day and night lighting, GM key, check image, `.dd2vtt` export, starter art, tests |
 | **v0.2** | Outdoors (in progress) | Areas with soft edges, paths along a line, water with banks, scatter rules (trees, rocks, flowers, clutter by density), 2-Minute Tabletop adapter, market and garden scenes |
 | **v0.3** | Talk to it (in progress) | Templates (tavern, shop, house, market square, clearing) with three layouts to choose from, `describe` and `edit` briefs for the AI assistant you already use (no API key), `apply` to check and sketch the replies |
-| **v0.4** | Any pack (in progress) | Picture-based tagging for packs with vague names, style matching so mixed packs look consistent, an asset browser page |
-| v0.5 | Whole places | Generators for buildings with sensible room layouts, multi-storey houses with aligned stairs, dungeons, caves, villages |
+| **v0.4** | Any pack (done) | Picture-based tagging for packs with vague names, style matching so mixed packs look consistent, an asset browser page |
+| **v0.5** | Whole places (in progress) | Generators for buildings with sensible room layouts, multi-storey houses with aligned stairs, dungeons, caves, villages |
 | v0.6 | Ready to play | Full Foundry scenes: levels, map notes linked to journal entries, ambient sounds, starting tokens; story-aware GM keys made from an adventure document |
 | v0.7 | Everywhere | Local web editor with drag and drop, MCP server so any assistant can drive MapWriter, Dungeondraft export, Owlbear Rodeo and print-ready PDF |
 | Stretch | Animated maps | Flickering lights, moving water and drifting particles as short loops |
@@ -57,6 +57,20 @@ v0.4 cuts that to three pull requests:
 Tried on the full Forgotten Adventures Core pack (27 Nov 2026, about 149,000 pictures: looks take under 3 minutes, thumbnails under 4). Fixes from that run: one pack per sub-folder (`--packs`, nested pack files, `skip:`), finished maps and demo sheets left out, signs and trophies ranked below the thing, smaller trees when big ones don't fit, stronger grading with outlines, a smaller index file.
 
 Later: showing in the browser what a scene's words would pick, real visible size from the drawn part (a 1x1 file with a tiny cup in it), near-copy grouping so scatter varies more, learning from your corrections, and the optional offline model.
+
+## v0.5 plan: Whole places
+
+The long view: ask for "a two-storey manor with a cellar", "a goblin warren on three levels", "a sea cave with a smugglers' jetty" or "a hamlet of six houses round a green", and get the whole place. Every room is a sensible size and in a sensible spot, every floor lines up with the one below, each level is its own map and Foundry scene, and it is all drawn from your own packs. Generators write ordinary scene data, so anything they make can be re-rolled with a seed, edited by hand, or changed by asking your assistant. Later, places link up: a dungeon under the manor's cellar, a village whose houses open into their own interior maps, castles and towers built from the same pieces.
+
+v0.5 cuts that to five pull requests, in this order:
+
+1. **Buildings** (this PR): `buildings:` in a scene, with a footprint and a kind (house, farmhouse, manor, tavern, shop, smithy, temple, guardhouse) or a list of rooms. MapWriter cuts the footprint into rooms of sensible sizes, public rooms by the front door and private ones at the back, adds a hallway in big buildings, places doors along a tree from the entrance so nobody walks through a bedroom, puts windows on outer walls and furnishes each room for its use. Many layouts are tried and the most sensible kept. `mapwriter new manor` (and farmhouse, smithy, temple, guardhouse) and `mapwriter expand` to write a building out as plain rooms. New starter art: anvil, forge, desk, wardrobe, weapon rack.
+2. **Storeys**: `floors:` on a building (cellar, ground, upper, attic) from the same outline, with stairs in the same squares on each floor and one map and Foundry file per floor. L- and T-shaped footprints.
+3. **Dungeons**: rooms and corridors on the grid with loops, dead ends, secret doors and locked or trapped doors as GM notes; themes such as crypt, prison and mine.
+4. **Caves**: rough rock walls from noise and smoothing, winding passages, chambers and pools, exported as wall lines Foundry can use.
+5. **Villages**: plots along roads and round a green, filled with buildings from step 1 plus yards, fences, wells and gardens; one overview map, and each building as its own interior map.
+
+Later: castles and keeps, towers, ships, linked places (stairs from a cellar into a dungeon), and a building's roof as an overlay for the outside view.
 
 ## Known gaps in v0.1
 

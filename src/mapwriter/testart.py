@@ -416,6 +416,56 @@ def well_top(wood=(122, 80, 48)):
     return _done(im)
 
 
+def anvil(metal=(92, 92, 100)):
+    im = _new(1, 1); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .36, s * .5, s * .64, s * .78], fill=(96, 66, 40, 255), outline=(52, 34, 20, 255), width=8)
+    d.polygon([(s * .14, s * .3), (s * .74, s * .3), (s * .9, s * .4), (s * .74, s * .52), (s * .26, s * .52)],
+              fill=metal + (255,), outline=_shade(metal, .45) + (255,), width=8)
+    d.line([s * .22, s * .34, s * .7, s * .34], fill=_shade(metal, 1.5) + (255,), width=6)
+    return _done(im)
+
+
+def forge(stone=(112, 106, 100)):
+    """A smith's hearth: a stone block with glowing coals and a bellows."""
+    im = _new(2, 2); d = ImageDraw.Draw(im); s = S * SS
+    d.rounded_rectangle([s * .08, s * .08, s * 1.92, s * 1.5], radius=20, fill=stone + (255,), outline=_shade(stone, .45) + (255,), width=12)
+    d.rounded_rectangle([s * .4, s * .3, s * 1.6, s * 1.25], radius=30, fill=(40, 30, 26, 255))
+    for k, c in enumerate([(200, 70, 30), (255, 130, 40), (255, 200, 90)]):
+        r = s * (.42 - k * .12)
+        d.ellipse([s - r, s * .78 - r * .7, s + r, s * .78 + r * .7], fill=c + (255,))
+    d.polygon([(s * .7, s * 1.55), (s * 1.3, s * 1.55), (s * 1.18, s * 1.9), (s * .82, s * 1.9)],
+              fill=(120, 80, 50, 255), outline=(60, 38, 22, 255), width=8)
+    return _done(im)
+
+
+def desk(wood=(118, 78, 46)):
+    im = _new(2, 1); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .06, s * .08, 2 * s - s * .06, s * .7], fill=wood + (255,), outline=_shade(wood, .45) + (255,), width=10)
+    d.rectangle([s * .3, s * .2, s * .8, s * .5], fill=(236, 226, 196, 255))
+    d.line([s * 1.3, s * .2, s * 1.5, s * .45], fill=(40, 40, 40, 255), width=6)
+    d.ellipse([s * 1.55, s * .18, s * 1.75, s * .38], fill=(30, 30, 50, 255))
+    return _done(im)
+
+
+def wardrobe(wood=(108, 70, 42)):
+    im = _new(2, 1); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .04, s * .06, 2 * s - s * .04, s * .62], fill=wood + (255,), outline=_shade(wood, .45) + (255,), width=10)
+    d.line([s, s * .08, s, s * .6], fill=_shade(wood, .5) + (255,), width=8)
+    for x in (s * .86, s * 1.14):
+        d.ellipse([x - s * .04, s * .3, x + s * .04, s * .38], fill=(200, 170, 80, 255))
+    return _done(im)
+
+
+def weapon_rack(wood=(120, 82, 50), metal=(176, 178, 186)):
+    im = _new(2, 1); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .06, s * .12, 2 * s - s * .06, s * .3], fill=wood + (255,), outline=_shade(wood, .45) + (255,), width=8)
+    for k in range(5):
+        x = s * (.25 + k * .375)
+        d.line([x, s * .08, x, s * .7], fill=metal + (255,), width=10)
+        d.line([x - s * .07, s * .56, x + s * .07, s * .56], fill=(90, 60, 36, 255), width=10)
+    return _done(im)
+
+
 # ------------------------------------------------------------------ pack
 def build_pack(out_dir: str | Path) -> int:
     out = Path(out_dir)
@@ -466,6 +516,11 @@ def build_pack(out_dir: str | Path) -> int:
     save(f"{F}/Altars/Altar_Stone_Gray_2x1.png", altar())
     save(f"{F}/Hearths/Fireplace_Stone_Gray_2x1.png", fireplace())
     save(f"{F}/Kitchen/Cauldron_Iron_1x1.png", cauldron())
+    save(f"{F}/Tables/Desk_Wood_Walnut_2x1.png", desk())
+    save(f"{F}/Cupboards/Wardrobe_Wood_Walnut_2x1.png", wardrobe())
+    save(f"{F}/Smithy/Anvil_Iron_1x1.png", anvil())
+    save(f"{F}/Smithy/Forge_Stone_2x2.png", forge())
+    save(f"{F}/Racks/Weapon_Rack_Wood_2x1.png", weapon_rack())
     C = "Clutter"
     save(f"{C}/Containers/Barrel_Wood_1x1.png", barrel())
     save(f"{C}/Containers/Crate_Wood_1x1.png", crate())

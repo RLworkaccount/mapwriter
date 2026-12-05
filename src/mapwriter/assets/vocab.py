@@ -23,6 +23,10 @@ GROUPS = [
     {"candle", "candelabra", "candlestick"},
     {"torch", "sconce"},
     {"fireplace", "hearth"},
+    {"forge", "furnace"},
+    {"anvil"},
+    {"rack", "stand"},
+    {"weapon", "weapons"},
     {"oven", "stove"},
     {"chest", "trunk"},
     {"crate", "box"},
@@ -59,7 +63,7 @@ for g in GROUPS:
         _MAP.setdefault(w, set()).update(g)
 
 LIGHT_WORDS = {"candle", "candelabra", "candlestick", "lantern", "lamp", "torch", "brazier",
-               "fireplace", "hearth", "campfire", "bonfire", "sconce", "chandelier", "lightsource"}
+               "fireplace", "hearth", "forge", "furnace", "campfire", "bonfire", "sconce", "chandelier", "lightsource"}
 RUG_WORDS = {"rug", "carpet", "mat"}
 
 

@@ -1,4 +1,4 @@
-# Scene file format (v0.3)
+# Scene file format (v0.5)
 
 A scene file is YAML. All positions and sizes are in grid squares (5 ft each). `x` runs right and `y` runs down; `[0, 0]` is the top-left corner of the map. Walls, doors and windows sit on grid lines, between squares.
 
@@ -15,6 +15,7 @@ A scene file is YAML. All positions and sizes are in grid squares (5 ft each). `
 | `paths` | Strips of floor along a line (roads, tracks, footpaths) | none |
 | `water` | Ponds, lakes, rivers and streams, with banks | none |
 | `scatter` | Many copies of something spread over a place (trees, rocks, flowers, a pile of crates) | none |
+| `buildings` | Whole buildings laid out for you: rooms, hallway, doors, windows and furniture (see [Buildings](#buildings)) | none |
 | `rooms` | Walled spaces with floors, doors and windows | none |
 | `walls` | Extra free-standing walls | none |
 | `doors`, `windows`, `arches` | Openings not tied to a room | none |
@@ -128,6 +129,27 @@ rooms:
 - `walls:` words pick the art for this room's walls only, for example `walls: wood fence` for a pen in a stone-walled yard. Without it the room uses `style: walls`.
 - `see_through: true` makes the walls glass: they stop movement but let sight and light through (the Foundry export brings them in as windows). Walls whose words say `glass`, `fence` or `railing` are see-through anyway; `see_through: false` turns that off.
 - `wall_thickness` draws the walls thicker or thinner, in squares.
+
+## Buildings
+
+Give a footprint and a kind, and MapWriter lays out the whole building: rooms of sensible sizes, a hallway when there are many rooms, doors, windows and furniture for each room.
+
+```yaml
+buildings:
+  - name: Ashford Manor
+    kind: manor              # house, farmhouse, manor, tavern, shop, smithy, temple, guardhouse
+    box: [4, 3, 28, 19]      # the outside walls, in whole squares
+    front: south             # the side with the front door (default: the side with most space)
+    path: dirt path          # optional: a path from the front door to the map edge
+```
+
+- Public rooms sit by the front door and private ones at the back. Doors follow a tree from the entrance, so you never walk through a bedroom, store room or study to reach another room. Kitchens sit beside the rooms they serve and get a back door.
+- Windows go on the outer walls (not in store rooms, pantries or cells). Furniture is placed for each room's use: beds against walls with a chest and a candle, a hearth on an outer wall, a dining table with chairs down both sides, a bar with stools, pews facing an altar, and every doorway left clear.
+- `rooms:` lists the rooms yourself instead of using the kind's usual set: `rooms: [kitchen, bedroom x2, study]`, or entries such as `{ name: Old Tom's study, type: study, floor: red wood planks, size: 16 }` (`size` is the floor area in squares). Room types: hall, main room, common room, shop, nave, guard room, forge, dining room, parlour, workshop, chapel, kitchen, study, library, armoury, pantry, store room, vestry, barracks, servants' room, bedroom, master bedroom, cell, privy, bath. Other words make a plain room with that name.
+- `passage: yes` or `no` asks for a hallway or none; by default big buildings with five rooms or more get one.
+- `walls:` words for this building's wall art; `floor:` one floor for every room; `furnish: false` leaves the rooms empty; `back_door: false` leaves out the back door; `seed:` a number for another layout of the same building.
+- Room names are the type with a number where needed (`Bedroom 2`). With more than one building, names start with the building's name (`Forge: Kitchen`), so props elsewhere in the file can use `in: Forge: Kitchen`.
+- The building becomes ordinary rooms, props and lights when the file is read. `mapwriter expand scene.yaml` writes that out as a scene file, to move a wall or a bed by hand.
 
 ## Free-standing walls
 

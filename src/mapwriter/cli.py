@@ -288,6 +288,25 @@ def cmd_new(args):
     _say_problems(res["problems"])
 
 
+def cmd_expand(args):
+    import yaml
+    from .places import BuildingError, expand
+    from .yamlout import dump
+    src = Path(args.scene)
+    try:
+        data = yaml.safe_load(src.read_text(encoding="utf-8"))
+        out = expand(data)
+    except (yaml.YAMLError, BuildingError) as e:
+        sys.exit(f"{src.name}: {e}")
+    if out is data:
+        print(f"{src.name} has no buildings: to expand; nothing to do.")
+        return
+    dest = Path(args.output) if args.output else src.with_name(src.stem + "-expanded.yaml")
+    dest.write_text(dump(out, f"Expanded from {src.name} by mapwriter expand: the buildings are written out as\n"
+                              "plain rooms, props and lights, to edit by hand."), encoding="utf-8")
+    print(f"Wrote {dest} ({len(out.get('rooms', []))} rooms, {len(out.get('props', []))} props)")
+
+
 def _write_brief(text, args, default_name):
     if args.print:
         print(text)
@@ -408,13 +427,18 @@ def main(argv=None):
     p.add_argument("-q", "--quality", type=int, default=88); p.add_argument("--no-foundry", action="store_true")
     _index_args(p); p.set_defaults(fn=cmd_render)
 
-    p = sub.add_parser("new", help="make layouts from a template (tavern, shop, house, market, clearing)")
+    p = sub.add_parser("new", help="make layouts from a template (tavern, shop, house, market, clearing, "
+                                   "manor, farmhouse, smithy, temple, guardhouse)")
     p.add_argument("template"); p.add_argument("-o", "--out", default="scenes")
     p.add_argument("-n", "--options", type=int, default=3, choices=range(1, 9), metavar="N", help="how many layouts (default 3)")
     p.add_argument("--seed", type=int, default=1, help="change for different details")
     p.add_argument("--size", help="map size in squares, e.g. 24x18"); p.add_argument("--name", help="map name")
     p.add_argument("--stem", help="file name start (default: the template name)")
     _index_args(p); p.set_defaults(fn=cmd_new)
+
+    p = sub.add_parser("expand", help="write a scene's generated buildings out as plain rooms and props to edit")
+    p.add_argument("scene"); p.add_argument("-o", "--output", help="file to write (default: <scene>-expanded.yaml)")
+    p.set_defaults(fn=cmd_expand)
 
     p = sub.add_parser("describe", help="write a brief for your AI assistant to turn a description into scene files")
     p.add_argument("request", help="the map in your own words")

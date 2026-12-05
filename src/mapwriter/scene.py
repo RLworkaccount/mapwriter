@@ -349,6 +349,12 @@ def _free_opening(spec, kind, what):
 def parse(data: dict, source: str | None = None) -> Scene:
     if not isinstance(data, dict):
         raise SceneError("The scene file should be a YAML mapping (name:, grid:, rooms: ...)")
+    if data.get("buildings"):
+        from .places import BuildingError, expand
+        try:
+            data = expand(data)
+        except BuildingError as e:
+            raise SceneError(str(e))
     grid = data.get("grid") or {}
     try:
         w, h = int(grid["width"]), int(grid["height"])
