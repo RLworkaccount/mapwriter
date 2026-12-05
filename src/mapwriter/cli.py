@@ -68,6 +68,8 @@ def cmd_index(args):
     idx.save(args.output)
     kinds = ", ".join(f"{v} {k}" for k, v in idx.kinds().items())
     print(f"Indexed {len(idx.assets)} assets ({kinds}) -> {args.output}")
+    for note in getattr(idx, "notes", []):
+        print(f"Warning: {note}")
     if len(idx.pack_order) > 1:
         print("Packs, in the order they supply art (the first sets the style; change it with rank, style or "
               "fill_in in a mapwriter-pack.yaml):")

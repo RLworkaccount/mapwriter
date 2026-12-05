@@ -908,7 +908,7 @@ class Furnisher:
                 front = y + 1 if side == "north" else y - 1
                 behind = y0 if side == "north" else y1 - 1
                 body = {(x, y) for x in range(t, t + length)}
-                stools = [(x, front) for x in range(t, t + length, 2)]
+                stools = [(x, front) for x in range(t, t + length)]
                 lane = {(x, behind) for x in range(t, t + length)} | {(x, front) for x in range(t, t + length)}
                 box = (t, y, t + length, y + 1)
             else:
@@ -916,7 +916,7 @@ class Furnisher:
                 front = x + 1 if side == "west" else x - 1
                 behind = x0 if side == "west" else x1 - 1
                 body = {(x, y) for y in range(t, t + length)}
-                stools = [(front, y) for y in range(t, t + length, 2)]
+                stools = [(front, y) for y in range(t, t + length)]
                 lane = {(behind, y) for y in range(t, t + length)} | {(front, y) for y in range(t, t + length)}
                 box = (x, t, x + 1, t + length)
             wall_row = set()

@@ -1286,6 +1286,11 @@ def test_biggest_pack_leads_and_whole_folders_take_settings(tmp_path):
     idx.main_pack = "soft"
     assert idx.main == "Big pack" and idx.pick("chair").pack == "Big pack"
     assert idx.knows_style("SOFT") and not idx.knows_style("nope")
+    assert idx.notes == []
+    # a key that matches no folder is reported, with the folder names it could have used
+    (root / "mapwriter-pack.yaml").write_text("packs:\n  Forgotten Adventures: {style: fa}\n")
+    idx = Index.build([str(root)], split=True)
+    assert len(idx.notes) == 1 and "Forgotten Adventures" in idx.notes[0] and "Big pack" in idx.notes[0]
 
 
 def test_tags_file_can_set_a_whole_folder(tmp_path):
@@ -1293,13 +1298,16 @@ def test_tags_file_can_set_a_whole_folder(tmp_path):
     idx = Index.build([str(root)], split=True)
     tags = tmp_path / "tags.yaml"
     tags.write_text("packs:\n  A small pack: {style: ink, rank: 1}\n  Big pack/p: {style: soft}\n")
-    idx.apply_tags(tags)
+    assert idx.apply_tags(tags) == []
     assert idx.pick("chair").pack == "A small pack"
     assert idx.get("Chair_B1_1x1.png").style == "soft" and idx.get("Table_C_1x1.png").style is None
     path = tmp_path / "i.json"
     idx.save(path)
     again = Index.load(path)
     assert again.get("Chair_A_1x1.png").rank == 1 and again.families["ink"] == ["A small pack"]
+    tags.write_text("packs:\n  2-Minute Tabletop: {style: 2mt}\n")
+    notes = again.apply_tags(tags)
+    assert len(notes) == 1 and "2-Minute Tabletop" in notes[0] and "A small pack" in notes[0]
 
 
 def test_finished_map_folders_and_mapwriter_sheets_are_not_floors(tmp_path):
