@@ -88,15 +88,15 @@ A sub-folder with its own `mapwriter-pack.yaml` is a pack of its own, even insid
 
 ### Settings for whole folders
 
-When one folder holds several packs, you can set `style`, `rank` and `fill_in` for each sub-folder from a single `mapwriter-pack.yaml` at the top, without touching the packs themselves. Each key under `packs:` matches any sub-folder whose name contains it:
+When one folder holds several packs, you can set `style`, `rank` and `fill_in` for each sub-folder from a single `mapwriter-pack.yaml` at the top, without touching the packs themselves. Each key under `packs:` is a folder name as it is on disk, or part of one, and matches any sub-folder whose name contains it (ignoring case). Use the folder names, not the publishers' names. For example, if your art folder holds `Core_Mapmaking_Pack_Webp_v1.04` and `2MT`:
 
 ```yaml
 packs:
-  Forgotten Adventures: { style: fa, rank: 10 }
-  2-Minute Tabletop: { style: 2mt, fill_in: true }
+  Core_Mapmaking_Pack: { style: fa, rank: 10 }   # matches Core_Mapmaking_Pack_Webp_v1.04
+  2MT: { style: 2mt, fill_in: true }
 ```
 
-Index the folder with `--packs`. `mapwriter index` then lists the packs in the order they supply art, with their style and whether they only fill in. Without any settings the biggest pack goes first, not whichever folder name sorts first.
+Index the folder with `--packs`. A key that matches no sub-folder gets a warning that lists the folder names it could have matched. `mapwriter index` then lists the packs in the order they supply art, with their style and whether they only fill in. Without any settings the biggest pack goes first, not whichever folder name sorts first.
 
 ## tags.yaml
 
@@ -108,11 +108,11 @@ Wiwo_Hutch: [cage, rabbit]
 kinds:
   Grates/: overlay
 packs:                      # pack settings for every file under a matching folder or pack name
-  2-Minute Tabletop: { style: 2mt, fill_in: true }
-  Forgotten Adventures/Tokens: { rank: 95 }
+  2MT: { style: 2mt, fill_in: true }
+  Core_Mapmaking_Pack/Tokens: { rank: 95 }
 ```
 
-A `packs:` key matches a pack's name or any part of the folder path to its files, so you can tag a whole folder (and everything in it) with a style family or push it to the back.
+A `packs:` key matches a pack's name or any part of the folder path to its files, as spelt on disk, so you can tag a whole folder (and everything in it) with a style family or push it to the back. A key that matches nothing gets a warning when the tags file is read.
 
 ## The asset browser
 

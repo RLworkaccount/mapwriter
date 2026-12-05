@@ -1,6 +1,7 @@
 """High-level steps used by the command line and by other programs."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from .assets.index import Index
@@ -14,7 +15,8 @@ from .scene import load as load_scene, load_floors
 def load_index(paths, tags=None) -> Index:
     idx = Index.load(*paths)
     for t in tags or []:
-        idx.apply_tags(t)
+        for note in idx.apply_tags(t):
+            print(f"Warning: {note}", file=sys.stderr)
     return idx
 
 

@@ -115,7 +115,7 @@ def _image_size(full) -> list[int] | None:
 
 
 def scan(root: str | os.PathLike, pack: str | None = None, read_sizes: bool = True,
-         workers: int = 16, split: bool = False) -> list[Asset]:
+         workers: int = 16, split: bool = False, notes: list | None = None) -> list[Asset]:
     """Walk one pack folder and describe every image in it.
 
     A sub-folder with its own mapwriter-pack.yaml is a pack of its own, and with
@@ -168,13 +168,22 @@ def scan(root: str | os.PathLike, pack: str | None = None, read_sizes: bool = Tr
             a.kind = "sheet"
     pack_settings(out, man)
     subs = []
+    used = set()
     for sub in subpacks:
-        got = scan(sub, read_sizes=read_sizes, workers=workers)
+        got = scan(sub, read_sizes=read_sizes, workers=workers, notes=notes)
         # settings for a whole sub-folder, from this folder's mapwriter-pack.yaml (packs:)
         for pattern, settings in (man.get("packs") or {}).items():
             if str(pattern).lower() in sub.name.lower():
                 pack_settings(got, settings or {})
+                used.add(pattern)
         subs.append(got)
+    missed = [k for k in (man.get("packs") or {}) if k not in used]
+    if missed and notes is not None:
+        names = sorted(s.name for s in subpacks)
+        notes.append(f"{root.name}/mapwriter-pack.yaml: packs: {', '.join(repr(str(k)) for k in missed)} "
+                     f"matches no sub-folder. Keys are (part of) folder names"
+                     + (f"; the sub-folders here are: {', '.join(names)}." if names
+                        else "; index with --packs to treat each sub-folder as a pack."))
     # Sub-folders taken as packs side by side (--packs) come biggest first: the big main
     # collection, not whichever folder name sorts first, sets the style.
     subs.sort(key=lambda g: (min((a.rank for a in g), default=50.0), -len(g)))
@@ -394,10 +403,12 @@ class Index:
     # ---------- files ----------
     @classmethod
     def build(cls, folders: list[str], read_sizes: bool = True, split: bool = False) -> "Index":
-        assets = []
+        assets, notes = [], []
         for f in folders:
-            assets += scan(f, read_sizes=read_sizes, split=split)
-        return cls(assets)
+            assets += scan(f, read_sizes=read_sizes, split=split, notes=notes)
+        idx = cls(assets)
+        idx.notes = notes
+        return idx
 
     def save(self, path: str | os.PathLike):
         rows = []
@@ -418,8 +429,10 @@ class Index:
                 assets.append(Asset(**d))
         return cls(assets)
 
-    def apply_tags(self, tags_file: str | os.PathLike):
-        """Apply a user's tags.yaml: {pattern: [tags]} and optional kinds: {pattern: kind}."""
+    def apply_tags(self, tags_file: str | os.PathLike) -> list[str]:
+        """Apply a user's tags.yaml: {pattern: [tags]}, optional kinds: {pattern: kind} and
+        packs: {folder or pack name: settings}. Returns notes on packs: keys that match nothing."""
+        notes = []
         data = yaml.safe_load(Path(tags_file).read_text(encoding="utf-8")) or {}
         kinds = data.pop("kinds", {}) or {}
         packs = data.pop("packs", {}) or {}
@@ -428,6 +441,10 @@ class Index:
             pat = str(pattern).lower().replace("\\", "/")
             hit = [a for a in self.assets if pat == a.pack.lower() or pat in (a.root + "/" + a.rel).lower().replace("\\", "/")]
             pack_settings(hit, settings or {})
+            if not hit:
+                folders = sorted({p for a in self.assets for p in [a.pack]})
+                notes.append(f"{Path(tags_file).name}: packs: '{pattern}' matches no pack or folder. Keys are "
+                             f"(part of) the folder names on disk; packs in the index: {', '.join(folders)}.")
         for a in self.assets:
             for pattern, tags in data.items():
                 if pattern.lower() in a.rel.lower():
@@ -436,6 +453,7 @@ class Index:
                 if pattern.lower() in a.rel.lower():
                     a.kind = k
         self._reindex()
+        return notes
 
     # ---------- pictures ----------
     def add_looks(self, workers: int = 8, force: bool = False, progress=None) -> dict:
