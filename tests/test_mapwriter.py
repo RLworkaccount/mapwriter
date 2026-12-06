@@ -1529,3 +1529,13 @@ def test_crypt_picks_stay_grey_and_mats_are_not_doors():
         assert idx.pick("grey stone wall", "wall", seed=seed).name.startswith("Wall_Path_Stone_Granite")
         assert idx.pick("grey sarcophagus", seed=seed).name == "Sarcophagus_Stone_Granite_B2_2x3.webp"
     assert "Wood" not in idx.pick("stone rubble").name
+
+
+def test_coffins_come_with_their_lids_on():
+    names = ["Graves/Coffins/Sarcophagus_Stone_Granite_A2_2x3.webp", "Graves/Coffins/Sarcophagus_Stone_Granite_Lid_C2_2x3.webp",
+             "Graves/Coffins/Sarcophagus_Stone_Granite_Lid_Cracked_C3_2x3.webp",
+             "Graves/Coffins/Sarcophagus_Stone_Granite_Lid_Side_C4_1x3.webp",
+             "Graves/Coffins/Sarcophagus_Stone_Granite_Lid_Broken_C5_2x2.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    for seed in range(5):
+        assert idx.pick("grey sarcophagus", size=(2, 3), seed=seed).name == "Sarcophagus_Stone_Granite_Lid_C2_2x3.webp"

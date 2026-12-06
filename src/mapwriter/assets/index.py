@@ -35,7 +35,9 @@ OFF_WORDS = {"broken", "damaged", "derelict", "ruin", "ruins", "wrecked", "destr
              "abandoned", "hole", "holes", "holed", "moss", "mossy", "overgrown", "scorched", "charred", "burned",
              "scorch", "blood", "bloody", "gore", "torture", "tnt", "gunpowder", "explosive", "explosives", "bomb",
              "alchemy", "alchemical", "alchemist", "potion", "mattress", "bedroll", "lava", "magma", "molten",
-             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth", "shack", "cover", "covers", "bust", "busts"}
+             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth", "shack", "cover", "covers", "bust", "busts", "cracked"}
+# Coffins look finished with their lids on; a lid alone, set aside, is not a coffin.
+LIDDED = {"sarcophagus", "coffin", "casket", "tomb"}
 # Themes some things belong to: bones in a 'horror' folder are just bones.
 THEME_OK = {"horror": {"bone", "skull", "skeleton", "coffin", "sarcophagus", "grave", "gravestone", "tombstone", "crypt"}}
 # A tool named for what it works on: a bone saw is not bones.
@@ -703,6 +705,8 @@ class Index:
                     s += 4                  # undoes the 'arranged' penalty too: a laid-out skeleton is the point
                 if (aw & BONE_PART) - asked:
                     s -= 2
+            if head_opts & LIDDED and "lid" in aw:
+                s += 4 if not aw & {"side", "open"} - asked else -2    # +3 undoes 'lid' as a part
             if head_opts & {"statue", "sculpture"} and (aw & SHAPE_WORDS) - asked:
                 s -= 4
             asked_mat = asked & MATERIAL_WORDS
