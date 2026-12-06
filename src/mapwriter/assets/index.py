@@ -35,7 +35,30 @@ OFF_WORDS = {"broken", "damaged", "derelict", "ruin", "ruins", "wrecked", "destr
              "abandoned", "hole", "holes", "holed", "moss", "mossy", "overgrown", "scorched", "charred", "burned",
              "scorch", "blood", "bloody", "gore", "torture", "tnt", "gunpowder", "explosive", "explosives", "bomb",
              "alchemy", "alchemical", "alchemist", "potion", "mattress", "bedroll", "lava", "magma", "molten",
-             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth", "shack", "cover", "covers"}
+             "cobweb", "cobwebs", "slime", "corpse", "skeleton", "infested", "tablecloth", "cloth", "shack", "cover", "covers", "bust", "busts", "cracked"}
+# Coffins look finished with their lids on; a lid alone, set aside, is not a coffin.
+LIDDED = {"sarcophagus", "coffin", "casket", "tomb"}
+# Themes some things belong to: bones in a 'horror' folder are just bones.
+THEME_OK = {"horror": {"bone", "skull", "skeleton", "coffin", "sarcophagus", "grave", "gravestone", "tombstone", "crypt"}}
+# A tool named for what it works on: a bone saw is not bones.
+TOOL_WORDS = {"saw", "saws", "chisel", "tongs", "pliers", "mould", "mold"}
+# For bones: a whole skeleton or a heap reads as bones; a lone hand or jaw does not.
+BONE_WHOLE = {"skeleton", "skeletons", "arranged", "pile", "heap", "pile", "remains"}
+BONE_PART = {"hand", "hands", "foot", "feet", "arm", "arms", "leg", "legs", "finger", "fingers", "claw", "clawed",
+             "jaw", "tooth", "teeth", "spine", "pelvis", "femur"}
+# Abstract shapes carved in stone are not what 'statue' means.
+SHAPE_WORDS = {"icosahedron", "dodecahedron", "octahedron", "cube", "sphere", "orb", "pyramid", "d20", "dice", "die",
+               "polyhedron", "geometric", "abstract"}
+MATERIAL_WORDS = {"wood", "wooden", "stone", "metal", "iron", "steel", "brass", "bronze", "gold", "silver", "marble",
+                  "brick", "glass", "bone", "cloth", "leather", "straw", "clay"}
+# The colour a kind of stone reads as, so 'grey stone' finds slate and not red rock.
+STONE_COLOURS = {"slate": "grey", "granite": "grey", "basalt": "grey", "flint": "grey", "cobble": "grey",
+                 "redrock": "red", "sandstone": "tan", "limestone": "white", "marble": "white", "chalk": "white",
+                 "obsidian": "black", "earthy": "brown", "mudstone": "brown"}
+ODD_FLAME = {"blue", "green", "purple", "violet", "pink", "teal", "cyan", "magenta"}
+# Words that are the thing itself for some heads: bones are not 'grim' when bones are asked for.
+OFF_OK = {"bone": {"skeleton", "skeletons", "corpse", "skull"}, "skull": {"skeleton", "skeletons"},
+          "skeleton": {"bone", "corpse"}}
 # What a container holds: a plain 'sack' or 'crate' is not a sack of lemons (which reads as gold).
 CONTAINER_WORDS = {"sack", "bag", "crate", "barrel", "basket", "box", "chest", "bucket", "jar", "pot"}
 CONTENT_WORDS = {"lemon", "lemons", "apple", "apples", "orange", "oranges", "fruit", "fruits", "vegetable", "vegetables",
@@ -392,6 +415,10 @@ class Index:
             themes = {w.rstrip("0123456789") for w in aw} & THEME_WORDS
             if "arranged" in a.rel.lower():          # indexes made before 0.2 dropped the word
                 aw = aw | {"arranged"}
+            tint = {STONE_COLOURS[w] for w in aw if w in STONE_COLOURS}
+            if tint:                                 # 'grey stone wall' finds slate
+                aw = aw | tint
+                nw = nw | tint
             self._words[id(a)] = (aw, nw, _named_for(a.name, name_list), themes)
             by_kind = self._postings.setdefault(a.kind, {})
             for w in aw | set(a.guessed):
@@ -633,7 +660,7 @@ class Index:
                 s += 1
             if head in name_words and (name_words & head_opts) - {head} - asked:
                 s -= 1.5                    # 'Chair - Armchair' is a kind of chair, not a plain one
-            if themes and not themes & asked:     # a Christmas tree sits in Holidays: asking for one is enough
+            if themes and not themes & asked and not any(head_opts & THEME_OK.get(t, set()) for t in themes):     # a Christmas tree sits in Holidays: asking for one is enough
                 s -= 3
             if aw & WET_WORDS and not asked & WET_WORDS and head not in WET_WORDS:
                 s -= 2.5                    # a rock in a river, drawn with its foam: not for dry ground
@@ -668,9 +695,25 @@ class Index:
             elif size_word and a.footprint:
                 area = a.footprint[0] * a.footprint[1]
                 s += min(3.0, 0.5 * area) if size_word > 0 else (2.0 if area == 1 else -0.5 * area)
-            off = (aw & OFF_WORDS) - asked
+            off = (aw & OFF_WORDS) - asked - set().union(*(OFF_OK.get(h, set()) for h in head_opts))
             if off:
                 s -= 4
+            if (name_words & TOOL_WORDS) - asked:
+                s -= 8                      # never the thing itself
+            if "bone" in head_opts:
+                if aw & BONE_WHOLE:
+                    s += 4                  # undoes the 'arranged' penalty too: a laid-out skeleton is the point
+                if (aw & BONE_PART) - asked:
+                    s -= 2
+            if head_opts & LIDDED and "lid" in aw:
+                s += 4 if not aw & {"side", "open"} - asked else -2    # +3 undoes 'lid' as a part
+            if head_opts & {"statue", "sculpture"} and (aw & SHAPE_WORDS) - asked:
+                s -= 4
+            asked_mat = asked & MATERIAL_WORDS
+            if asked_mat and asked_mat <= aw and (aw & MATERIAL_WORDS) - asked - head_opts:
+                s -= 1.5                    # 'stone rubble' that is mostly wood
+            if head_opts & LIGHT_WORDS and (aw & ODD_FLAME) - asked:
+                s -= 2                      # a blue or green flame is magic, not a plain light
             if head_opts & CONTAINER_WORDS and (aw & CONTENT_WORDS) - asked:
                 s -= 2
             if head_opts & LIGHT_WORDS and not asked & UNLIT_WORDS:

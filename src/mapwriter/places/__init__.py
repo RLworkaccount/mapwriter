@@ -9,6 +9,7 @@ can write the result out as a scene file to edit by hand.
 from __future__ import annotations
 
 from .building import BuildingError, floor_title, floors_of, generate, _floor_order  # noqa: F401
+from . import dungeon
 
 # Kept on every floor's map; everything else in the scene (ground, paths, trees, props
 # outside the buildings) belongs to the ground floor.
@@ -31,7 +32,10 @@ def expand(data: dict, floor: str = "ground") -> dict:
     ``floor`` picks which floor to lay out: the ground floor keeps the rest of the scene;
     another floor is a map of the buildings' rooms on that floor alone, on the same grid,
     so the floors line up. Returns the data unchanged when it has no generators in it."""
-    if not isinstance(data, dict) or not data.get("buildings"):
+    if not isinstance(data, dict) or not (data.get("buildings") or data.get("dungeons")):
+        return data
+    data = _dungeons(data) if data.get("dungeons") else data
+    if not data.get("buildings"):
         return data
     blds = data["buildings"]
     if not isinstance(blds, list):
@@ -57,6 +61,33 @@ def expand(data: dict, floor: str = "ground") -> dict:
         for key in made:
             made[key] += res.get(key, [])
         taken |= {r["name"].lower() for r in res.get("rooms", [])}
+    for key, v in made.items():
+        if v:
+            out[key] = v
+    return out
+
+
+def _dungeons(data: dict) -> dict:
+    """Scene data with every ``dungeons:`` entry turned into rooms, corridors, props and notes."""
+    dgs = data["dungeons"]
+    if not isinstance(dgs, list):
+        raise BuildingError("dungeons: should be a list, e.g. dungeons: [{ theme: crypt, box: [1, 1, 31, 23] }]")
+    out = {k: v for k, v in data.items() if k != "dungeons"}
+    seed = int(data.get("seed", 1) or 1)
+    grid = data.get("grid") or {}
+    try:
+        size = (int(grid["width"]), int(grid["height"]))
+    except (KeyError, TypeError, ValueError):
+        size = None
+    taken = {str(r.get("name", "")).lower() for r in (data.get("rooms") or []) if isinstance(r, dict)}
+    made = {key: list(out.get(key) or []) for key in ("rooms", "props", "lights", "notes")}
+    for i, d in enumerate(dgs):
+        try:
+            res = dungeon.generate(d, seed=seed * 1000 + 500 + i, map_size=size, prefix=len(dgs) > 1, taken=taken)
+        except dungeon.DungeonError as e:
+            raise BuildingError(str(e)) from None
+        for key in made:
+            made[key] += res.get(key, [])
     for key, v in made.items():
         if v:
             out[key] = v

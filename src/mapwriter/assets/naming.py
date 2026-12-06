@@ -22,6 +22,10 @@ STOP = {"assets", "asset", "webp", "png", "jpg", "pack", "core", "fa", "the", "a
 
 # Kind rules: first match wins. Each rule is (kind, words that must appear).
 KIND_RULES = [
+    ("prop", {"door", "mat"}),           # a door mat is a rug, never a door
+    ("prop", {"doormat"}),
+    ("prop", {"door", "frame"}),         # a bare frame with no door in it
+    ("prop", {"doorframe"}),
     ("overlay", {"overlay"}),
     ("overlay", {"shadow", "path"}),
     ("roof", {"roof"}),

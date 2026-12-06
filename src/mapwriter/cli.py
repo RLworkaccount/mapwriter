@@ -324,7 +324,7 @@ def cmd_expand(args):
     except (yaml.YAMLError, BuildingError) as e:
         sys.exit(f"{src.name}: {e}")
     if outs[0][1] is data:
-        print(f"{src.name} has no buildings: to expand; nothing to do.")
+        print(f"{src.name} has no buildings: or dungeons: to expand; nothing to do.")
         return
     for n, out in outs:
         if args.output and len(outs) == 1:
@@ -334,7 +334,7 @@ def cmd_expand(args):
             dest = base.with_name(base.name + ("" if n == "ground" else "-" + n.replace(" ", "-")) +
                                   ("-expanded.yaml" if not args.output else ".yaml"))
         note = "" if len(outs) == 1 else f" This is the {floor_title(n).lower()}."
-        dest.write_text(dump(out, f"Expanded from {src.name} by mapwriter expand: the buildings are written out as\n"
+        dest.write_text(dump(out, f"Expanded from {src.name} by mapwriter expand: the buildings and dungeons are written out as\n"
                                   f"plain rooms, props and lights, to edit by hand.{note}"), encoding="utf-8")
         print(f"Wrote {dest} ({len(out.get('rooms', []))} rooms, {len(out.get('props', []))} props)")
 
@@ -468,7 +468,7 @@ def main(argv=None):
     p.add_argument("--stem", help="file name start (default: the template name)")
     _index_args(p); p.set_defaults(fn=cmd_new)
 
-    p = sub.add_parser("expand", help="write a scene's generated buildings out as plain rooms and props to edit")
+    p = sub.add_parser("expand", help="write a scene's generated buildings and dungeons out as plain rooms and props to edit")
     p.add_argument("scene"); p.add_argument("-o", "--output", help="file to write (default: <scene>-expanded.yaml)")
     p.set_defaults(fn=cmd_expand)
 

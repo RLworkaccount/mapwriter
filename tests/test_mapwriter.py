@@ -1429,3 +1429,113 @@ def test_pews_come_in_short_pieces():
     res = generate({"kind": "temple", "box": [0, 0, 16, 20]}, seed=1)
     pews = [p for p in res["props"] if p["want"] == "pew"]
     assert len(pews) >= 6 and all(max(p["size"]) <= 3 for p in pews)
+
+
+# ------------------------------------------------------------------ v0.5: dungeons
+def _dungeon_scene(theme="crypt", **extra):
+    return {"name": "d", "grid": {"width": 36, "height": 28}, "ground": None, "seed": 3,
+            "dungeons": [{"theme": theme, "box": [0, 0, 36, 28], "rooms": 10, **extra}]}
+
+
+def test_dungeon_rooms_corridors_and_notes(starter):
+    from mapwriter.places import expand
+    data = expand(_dungeon_scene(loops="some"))
+    sc = parse(data)
+    plan = build(sc, starter)
+    assert not plan.warnings, plan.warnings                          # every room has a way in
+    rooms = [r for r in sc.rooms if r.label != ""]
+    corridors = [r for r in sc.rooms if r.label == ""]
+    assert 6 <= len(rooms) <= 10 and corridors
+    # rooms never overlap
+    seen = {}
+    for r in sc.rooms:
+        for x in range(36):
+            for y in range(28):
+                if r.contains(x + 0.5, y + 0.5):
+                    assert (x, y) not in seen, (r.name, seen.get((x, y)))
+                    seen[(x, y)] = r.name
+    kinds = [o.kind for r in sc.rooms for o in r.openings]
+    assert kinds.count("secret") == 1 and "door" in kinds and "arch" in kinds
+    texts = " ".join(n.text for n in sc.notes)
+    assert "Secret door" in texts and "Locked door" in texts and texts.count("Trap:") == 2
+    wants = {p.want for p in sc.props}
+    assert {"grey sarcophagus", "stone stairs", "candle", "sconce", "grey stone rubble", "bones"} <= wants
+    assert expand(_dungeon_scene()) == expand(_dungeon_scene())     # same seed, same dungeon
+
+
+def test_dungeons_have_shaped_rooms_and_themes(starter):
+    from mapwriter.places import expand
+    shaped = 0
+    for seed in range(1, 6):
+        data = expand(_dungeon_scene("prison") | {"seed": seed})
+        shaped += sum(1 for r in data["rooms"] if "shape" in r and r.get("label") is not False)
+    assert shaped >= 2                                                 # some L and T rooms
+    mine = expand(_dungeon_scene("mine"))
+    assert {"rubble", "minecart"} & {p["want"] for p in mine["props"]}
+    assert any(r["name"].startswith("Tunnel") for r in mine["rooms"])
+    plain = expand(_dungeon_scene(shapes=False))
+    assert all("box" in r for r in plain["rooms"] if r.get("label") is not False)
+
+
+def test_dungeon_errors_and_template(tmp_path, starter):
+    from mapwriter.scene import SceneError
+    with pytest.raises(SceneError, match="unknown theme"):
+        parse(_dungeon_scene("castle"))
+    with pytest.raises(SceneError, match="at least 8 x 8"):
+        parse({"name": "d", "grid": {"width": 10, "height": 10}, "dungeons": [{"box": [0, 0, 5, 5]}]})
+    from mapwriter.templates import make
+    data = make("tomb")
+    assert data["dungeons"][0]["theme"] == "crypt"
+    plan = build(parse(data), starter)
+    assert not plan.warnings
+
+
+def test_bones_statues_and_secret_doors_paint_as_wall(starter):
+    names = ["Tools/Surgery/Bone_Saw_Iron_A_1x1.webp", "Spooky/Decor/Bones/Skeletons/Bones_Grey_Heap_B2_2x2.webp",
+             "Decor/Busts/Statue_Bust_Marble_C1_1x1.webp", "Structures/Statues/Statue_Marble_Knight_B_2x2.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    assert idx.pick("bones", size=(1, 1)).name == "Bones_Grey_Heap_B2_2x2.webp"
+    assert idx.pick("statue", size=(1, 1)).name == "Statue_Marble_Knight_B_2x2.webp"
+    more = Index([describe(n, "P", "/p") for n in [
+        "Spooky/Bones/Parts/Bone_Old_Left_Foot_Claw_2x2.webp", "Spooky/Bones/Whole/Skeleton_Lying_A_2x2.webp",
+        "Lights/Wall/Lit/Sconce_Green_C_Lit_1x1.webp", "Lights/Wall/Lit/Sconce_C_Lit_1x1.webp",
+        "Rubble/Rubble_Heap_Stone_Wood_Planks_C1_1x1.webp", "Rubble/Rubble_Heap_Stone_Grey_C2_1x1.webp",
+        "Statues/Statue_Granite_Cube_2x2.webp", "Statues/Statue_Granite_Angel_2x2.webp"]])
+    assert more.pick("bones", size=(2, 2)).name == "Skeleton_Lying_A_2x2.webp"
+    assert more.pick("sconce").name == "Sconce_C_Lit_1x1.webp"
+    assert more.pick("stone rubble").name == "Rubble_Heap_Stone_Grey_C2_1x1.webp"
+    assert more.pick("statue").name == "Statue_Granite_Angel_2x2.webp"
+    sc = parse({"name": "s", "grid": {"width": 10, "height": 6}, "ground": None,
+                "rooms": [{"name": "A", "box": [1, 1, 5, 5], "doors": [{"wall": "east", "at": 2, "kind": "secret"}]},
+                          {"name": "B", "box": [5, 1, 9, 5], "doors": [{"wall": "south", "at": 6}]}]})
+    plan = build(sc, starter)
+    painted = [s for ws in plan.wall_sets for s in ws.segs]
+    assert any(x0 == x1 == 5 and min(y0, y1) <= 2 and max(y0, y1) >= 3 for x0, y0, x1, y1 in painted)
+
+
+def test_crypt_picks_stay_grey_and_mats_are_not_doors():
+    names = ["Build/Walls/Wall_Path_Stone_Granite_Straight_Path_K3.webp", "Build/Walls/Wall_Stone_Redrock_Q_Straight_Path.webp",
+             "Build/Doors/Door_Wood_Oak_F_1x1.webp", "Decor/Rugs/Door_Mats/Door_Mat_Oval_Green2_C1_3x1.webp",
+             "Graves/Coffins/Sarcophagus_Stone_Redrock_B2_2x3.webp", "Graves/Coffins/Sarcophagus_Stone_Granite_B2_2x3.webp",
+             "Rubble/Rubble_Heap_Stone_Wood_Planks_C1_1x1.webp", "Rubble/Rubble_Heap_Stone_Grey_C2_1x1.webp",
+             "Rubble/Rubble_Heap_Stone_Earthy_C3_1x1.webp", "Rubble/Rubble_Heap_Stone_Slate_C4_1x1.webp",
+             "Build/Doors/Door_Frames/Door_Frame_Wood_Pine_C_3x1.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    assert idx.get("Door_Mat_Oval_Green2_C1_3x1.webp").kind == "prop"
+    assert idx.get("Door_Frame_Wood_Pine_C_3x1.webp").kind == "prop"
+    assert idx.pick("grey stone rubble").name in ("Rubble_Heap_Stone_Grey_C2_1x1.webp", "Rubble_Heap_Stone_Slate_C4_1x1.webp")
+    assert idx.pick("iron door", "door").name == "Door_Wood_Oak_F_1x1.webp"     # no iron door: wood, never a mat
+    for seed in range(6):
+        assert idx.pick("grey stone wall", "wall", seed=seed).name.startswith("Wall_Path_Stone_Granite")
+        assert idx.pick("grey sarcophagus", seed=seed).name == "Sarcophagus_Stone_Granite_B2_2x3.webp"
+    assert "Wood" not in idx.pick("stone rubble").name
+
+
+def test_coffins_come_with_their_lids_on():
+    names = ["Graves/Coffins/Sarcophagus_Stone_Granite_A2_2x3.webp", "Graves/Coffins/Sarcophagus_Stone_Granite_Lid_C2_2x3.webp",
+             "Graves/Coffins/Sarcophagus_Stone_Granite_Lid_Cracked_C3_2x3.webp",
+             "Graves/Coffins/Sarcophagus_Stone_Granite_Lid_Side_C4_1x3.webp",
+             "Graves/Coffins/Sarcophagus_Stone_Granite_Lid_Broken_C5_2x2.webp"]
+    idx = Index([describe(n, "P", "/p") for n in names])
+    for seed in range(5):
+        assert idx.pick("grey sarcophagus", size=(2, 3), seed=seed).name == "Sarcophagus_Stone_Granite_Lid_C2_2x3.webp"

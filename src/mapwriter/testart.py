@@ -480,6 +480,108 @@ def stairs(n=3, wood=(132, 90, 54)):
     return _done(im)
 
 
+# ------------------------------------------------------------------ dungeon pieces (v0.5)
+def sarcophagus(stone=(150, 146, 138)):
+    """A stone coffin with a carved lid on a low plinth, two squares wide and three long."""
+    im = _new(2, 3); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .12, s * .12, s * 1.88, s * 2.88], fill=_shade(stone, .7) + (255,), outline=_shade(stone, .4) + (255,), width=12)
+    d.polygon([(s * .55, s * .3), (s * 1.45, s * .3), (s * 1.62, s * .95), (s * 1.42, s * 2.7), (s * .58, s * 2.7), (s * .38, s * .95)],
+              fill=stone + (255,), outline=_shade(stone, .45) + (255,), width=12)
+    d.polygon([(s * .7, s * .5), (s * 1.3, s * .5), (s * 1.42, s * 1.0), (s * 1.28, s * 2.5), (s * .72, s * 2.5), (s * .58, s * 1.0)],
+              fill=_shade(stone, 1.12) + (255,), outline=_shade(stone, .7) + (255,), width=6)
+    d.ellipse([s * .82, s * .62, s * 1.18, s * .98], fill=_shade(stone, .85) + (255,))
+    d.line([s, s * 1.2, s, s * 2.3], fill=_shade(stone, .7) + (255,), width=10)
+    d.line([s * .8, s * 1.5, s * 1.2, s * 1.5], fill=_shade(stone, .7) + (255,), width=10)
+    return _done(im)
+
+
+def statue(stone=(170, 168, 160)):
+    """A robed figure on a square plinth, seen from above, two squares across."""
+    im = _new(2, 2); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .2, s * .2, s * 1.8, s * 1.8], fill=_shade(stone, .78) + (255,), outline=_shade(stone, .45) + (255,), width=12)
+    d.ellipse([s * .45, s * .55, s * 1.55, s * 1.5], fill=stone + (255,), outline=_shade(stone, .55) + (255,), width=10)
+    d.ellipse([s * .74, s * .7, s * 1.26, s * 1.22], fill=_shade(stone, 1.15) + (255,), outline=_shade(stone, .6) + (255,), width=8)
+    return _done(im)
+
+
+def pillar(stone=(146, 140, 132)):
+    im = _new(1, 1); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .12, s * .12, s * .88, s * .88], fill=_shade(stone, .75) + (255,), outline=_shade(stone, .45) + (255,), width=10)
+    d.ellipse([s * .2, s * .2, s * .8, s * .8], fill=stone + (255,), outline=_shade(stone, .5) + (255,), width=10)
+    d.ellipse([s * .32, s * .3, s * .56, s * .54], fill=_shade(stone, 1.15) + (200,))
+    return _done(im)
+
+
+def bones(seed=0):
+    """A small heap of bones and a skull."""
+    rnd = random.Random(seed)
+    im = _new(1, 1); d = ImageDraw.Draw(im); s = S * SS
+    bone = (226, 216, 190)
+    for _ in range(7):
+        x, y = rnd.uniform(.25, .75) * s, rnd.uniform(.25, .75) * s
+        a = rnd.uniform(0, 3.14); L = rnd.uniform(.12, .22) * s
+        x1, y1 = x + L * math.cos(a), y + L * math.sin(a)
+        d.line([x, y, x1, y1], fill=_shade(bone, .55) + (255,), width=26)
+        d.line([x, y, x1, y1], fill=bone + (255,), width=16)
+        for px, py in ((x, y), (x1, y1)):
+            d.ellipse([px - 12, py - 12, px + 12, py + 12], fill=bone + (255,), outline=_shade(bone, .55) + (255,), width=4)
+    d.ellipse([s * .4, s * .38, s * .62, s * .6], fill=bone + (255,), outline=_shade(bone, .5) + (255,), width=6)
+    for ex in (.46, .56):
+        d.ellipse([s * (ex - .03), s * .45, s * (ex + .03), s * .51], fill=(40, 34, 30, 255))
+    return _done(im)
+
+
+def rubble(colour=(120, 114, 106), seed=0):
+    """Broken stones from a fallen ceiling or a dig."""
+    rnd = random.Random(seed)
+    im = _new(1, 1); d = ImageDraw.Draw(im); s = S * SS
+    for _ in range(9):
+        cx, cy, r = rnd.uniform(.2, .8) * s, rnd.uniform(.2, .8) * s, rnd.uniform(.06, .14) * s
+        pts = [(cx + r * math.cos(k * 1.26 + rnd.uniform(-.3, .3)) * rnd.uniform(.7, 1.2),
+                cy + r * math.sin(k * 1.26 + rnd.uniform(-.3, .3)) * rnd.uniform(.7, 1.2)) for k in range(5)]
+        c = _shade(colour, rnd.uniform(.8, 1.2))
+        d.polygon(pts, fill=c + (255,), outline=_shade(c, .5) + (255,), width=6)
+    return _done(im)
+
+
+def mine_cart(metal=(96, 96, 104), wood=(120, 82, 50)):
+    """An ore cart full of rock, one square wide and two long."""
+    im = _new(1, 2); d = ImageDraw.Draw(im); s = S * SS
+    for y in (.35, 1.65):
+        d.rectangle([s * .08, s * (y - .1), s * .92, s * (y + .1)], fill=(40, 40, 44, 255))
+    d.rectangle([s * .16, s * .14, s * .84, s * 1.86], fill=wood + (255,), outline=_shade(metal, .5) + (255,), width=14)
+    d.rectangle([s * .26, s * .26, s * .74, s * 1.74], fill=(70, 64, 60, 255))
+    rnd = random.Random(5)
+    for _ in range(14):
+        x, y, r = rnd.uniform(.32, .68) * s, rnd.uniform(.34, 1.66) * s, rnd.uniform(.05, .09) * s
+        d.ellipse([x - r, y - r, x + r, y + r], fill=_shade((130, 120, 110), rnd.uniform(.8, 1.2)) + (255,))
+    return _done(im)
+
+
+def torch():
+    """A wall torch: a bracket and a flame, drawn against the north edge."""
+    im = _new(1, 1); d = ImageDraw.Draw(im); s = S * SS
+    d.rectangle([s * .44, s * .04, s * .56, s * .4], fill=(70, 50, 34, 255), outline=(36, 26, 18, 255), width=4)
+    for k, c in enumerate([(220, 80, 30), (255, 150, 40), (255, 220, 120)]):
+        r = s * (.16 - k * .045)
+        d.ellipse([s * .5 - r, s * .4 - r * 1.2, s * .5 + r, s * .4 + r], fill=c + (255,))
+    return _done(im)
+
+
+def rough_stone(colour=(96, 92, 88), seed=0, size=2):
+    """Uneven cave or mine floor: a seamless blotchy stone texture."""
+    rnd = random.Random(seed)
+    n = S * size
+    im = Image.new("RGB", (n, n), colour); d = ImageDraw.Draw(im)
+    for _ in range(260 * size):
+        x, y, r = rnd.uniform(0, n), rnd.uniform(0, n), rnd.uniform(6, 40)
+        c = _shade(colour, rnd.uniform(.82, 1.18))
+        for ox in (-n, 0, n):
+            for oy in (-n, 0, n):
+                d.ellipse([x + ox - r, y + oy - r, x + ox + r, y + oy + r], fill=c)
+    return im
+
+
 # ------------------------------------------------------------------ pack
 def build_pack(out_dir: str | Path) -> int:
     out = Path(out_dir)
@@ -563,4 +665,13 @@ def build_pack(out_dir: str | Path) -> int:
     save(f"{N}/Logs/Log_Wood_2x1.png", log(2))
     save("Structures/Wells/Well_Stone_Base_2x2.png", well_base())
     save("Structures/Wells/Well_Stone_Top_2x2.png", well_top())
+    D = "Dungeon"
+    save(f"{D}/Tombs/Sarcophagus_Stone_Gray_2x3.png", sarcophagus())
+    save(f"{D}/Statues/Statue_Stone_Gray_2x2.png", statue())
+    save(f"{D}/Pillars/Pillar_Stone_Gray_1x1.png", pillar())
+    save(f"{D}/Bones/Bones_Pile_1x1.png", bones(1))
+    save(f"{D}/Rubble/Rubble_Stone_Gray_1x1.png", rubble(seed=2))
+    save(f"{D}/Mining/Minecart_Ore_1x2.png", mine_cart())
+    save(f"{C}/Lightsources/Sconce_Torch_Iron_1x1.png", torch())
+    save("Textures/Stone_Floors/Stone_Rough_Dark.jpg", rough_stone())
     return sum(1 for p in out.rglob("*") if p.suffix in (".png", ".jpg"))

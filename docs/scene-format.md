@@ -122,6 +122,7 @@ rooms:
 
 - `wall` is `north`, `south`, `east` or `west`. `at` is where the opening starts along that wall, as an absolute grid coordinate (an `x` for north and south walls, a `y` for east and west walls).
 - `width` defaults to 1 (2 for `kind: double`).
+- `label: false` leaves the room's name off the key and sketch (dungeon corridors use it).
 - `kind` can be `door`, `double`, `secret`, `window` or `arch`. A secret door is painted as plain wall but is a door in the Foundry export.
 - `want: iron door` picks particular art for one opening; `file:` pins an exact file.
 - For a room drawn with `shape`, give openings as `{ from: [x, y], to: [x, y] }`.
@@ -152,6 +153,31 @@ buildings:
 - `check`, `sketch` and `render` handle every floor: the ground floor keeps the usual file names and the others add the floor's name (`the-crooked-lantern-upper-floor-day.webp`). Each floor is its own map and `.dd2vtt` on the same grid. On a floor with no ground outside, the space round the building is left dark.
 - Room names are the type with a number where needed (`Bedroom 2`). With more than one building, names start with the building's name (`Forge: Kitchen`), so props elsewhere in the file can use `in: Forge: Kitchen`.
 - The building becomes ordinary rooms, props and lights when the file is read. `mapwriter expand scene.yaml` writes that out as a scene file, to move a wall or a bed by hand.
+
+## Dungeons
+
+Give a box and a theme, and MapWriter lays out a dungeon: rooms (some L- and T-shaped) joined by one-square corridors, doors, arches and secret doors, stairs up in the entrance room, furniture for each room and torches along the corridors. Locked doors, secret doors and traps go in as GM notes, numbered on the key.
+
+```yaml
+ground: null                 # dark rock round the rooms
+dungeons:
+  - name: The Sunken Crypt
+    theme: crypt             # crypt, prison, mine or dungeon
+    box: [0, 0, 36, 28]      # the area to fill, in whole squares
+    rooms: 10                # about how many rooms (default: one per 70 squares)
+    entrance: south          # the side the stairs come in from
+    loops: some              # none, few (default), some or many extra corridors
+    secret: 1                # secret doors (default 1)
+    locked: 1                # locked doors, as notes (default 1)
+    traps: 2                 # traps, as notes (default 2)
+```
+
+- Rooms are named for the theme: a crypt has an antechamber, a hall of the dead, a shrine, burial chambers, ossuaries and a tomb; a prison a gatehouse, guard room, cell block, cells, an interrogation room and the warden's office; a mine an entrance, a main gallery, workings, dig sites, an ore store and a camp; a plain dungeon guard rooms, store rooms, barracks, a shrine, an armoury and a treasure room. Rooms with three or more ways in become the halls; dead ends become cells, tombs and treasure rooms.
+- Traps sit where they belong: a needle trap on a coffin, a glyph on a doorway, a falling block in a corridor.
+- Secret doors are painted as plain wall (the Foundry file has them as plain wall too; turn one into a secret door in Foundry). They go on corridors that make a loop, so nothing is reached only through one, or else on a dead-end room's only door (a hidden room). Every room can be reached from the stairs.
+- Corridors are rooms named `Corridor` (or `Tunnel` in a mine) with `label: false`, cut into simple pieces that meet at open archways.
+- `shapes: false` keeps every room rectangular; `floor:` and `corridor_floor:` set the floors; `door:` the usual door art; `walls:` the wall art; `furnish: false` leaves the rooms empty; `seed:` another layout.
+- `mapwriter new crypt` (or `prison`, `mine`, `dungeon`) makes three to choose from; `mapwriter expand` writes the dungeon out as plain rooms. See `examples/crypt.yaml`.
 
 ## Free-standing walls
 

@@ -19,6 +19,8 @@ def gm_key(plan: Plan, image: Image.Image, width: int = 2000) -> Image.Image:
     d = ImageDraw.Draw(im, "RGBA")
     fb = font(max(14, int(R * 0.42))); f = font(max(12, int(R * 0.32)))
     for r in plan.scene.rooms:
+        if r.label == "":
+            continue
         lx, ly = r.label_at()
         cx, cy = lx * R, ly * R + R * 0.55
         text = r.label or r.name

@@ -1,0 +1,17 @@
+# A generated crypt: rooms of several shapes joined by corridors, with a secret door,
+# a locked door and traps written as GM notes. Change the seed for another layout,
+# or run `mapwriter expand examples/crypt.yaml` to write it out as plain rooms to edit.
+name: The Sunken Crypt
+grid: { width: 36, height: 28, px_per_square: 140 }
+ground: null
+seed: 3
+dungeons:
+  - name: The Sunken Crypt
+    theme: crypt          # crypt, prison, mine or dungeon
+    box: [0, 0, 36, 28]
+    rooms: 10
+    entrance: south       # the side the stairs down come in from
+    loops: some           # none, few, some or many extra corridors
+    secret: 1             # secret doors
+    locked: 1
+    traps: 2
