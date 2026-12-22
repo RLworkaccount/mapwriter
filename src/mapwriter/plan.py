@@ -86,6 +86,7 @@ class Plan:
     props: list[Placed] = field(default_factory=list)
     lights: list[Light] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)         # art that misses a word of what was asked for
     fixed: list = field(default_factory=list)              # (Placed, Prop) for furniture set by at: or centre:
 
 
@@ -159,9 +160,39 @@ def build(scene: Scene, index: Index) -> Plan:
     try:
         plan = _build(scene, index)
         _match_styles(plan, index)
+        _note_unmet(plan, index)
         return plan
     finally:
         index.main_pack = before
+
+
+def picks(plan: Plan) -> list[tuple[str, str, Asset | None]]:
+    """Every request the plan made and the art it got: (kind, words, asset), each pair once."""
+    out = [("floor", f.want, f.asset) for f in plan.floors if f.want]
+    out += [("wall", ws.style, ws.asset) for ws in plan.wall_sets]
+    for o, a in plan.openings:
+        if o.kind == "window":
+            out.append(("window", o.want or plan.scene.window_style, a))
+        elif o.kind in ("door", "double"):
+            out.append(("door", o.want or plan.scene.door_style, a))
+    out += [("prop", p.want, p.asset) for p in plan.props if p.want and not p.part]
+    seen, uniq = set(), []
+    for kind, want, a in out:
+        key = (kind, want, a.id if a is not None else None)
+        if key not in seen:
+            seen.add(key); uniq.append((kind, want, a))
+    return uniq
+
+
+def _note_unmet(plan: Plan, index: Index):
+    told = set()
+    for kind, want, a in picks(plan):
+        if a is None or (kind, want) in told or want in (a.name, a.id, a.rel, a.name.rsplit(".", 1)[0]):
+            continue
+        missing = index.unmet(want, a, kind if a.kind == kind else a.kind)
+        if missing:
+            told.add((kind, want))
+            plan.notes.append(f"'{want}' ({kind}): using {a.name}, which says nothing about {' or '.join(repr(w) for w in missing)}.")
 
 
 def _match_styles(plan: Plan, index: Index):
@@ -309,7 +340,7 @@ def _build(scene: Scene, index: Index) -> Plan:
     plan.light_walls = merge_walls(solid_raw, [o for o, _ in plan.openings
                                                if o.kind in ("window", "arch") or o.open])
     for ws in plan.wall_sets:
-        # a secret door is painted as plain wall: only the Foundry file and the key show it
+        # a secret door is painted as plain wall: only the key and check images show it (Foundry has no secret doors on import)
         ws.segs = merge_walls(ws.raw, [o for o in cut if o.kind != "secret"])
         ws.joints = _wall_joints(ws.segs, ws.asset, index)
     plan.wall_joints = [j for ws in plan.wall_sets for j in ws.joints]
@@ -695,7 +726,7 @@ def _scatter(plan: Plan, rule, si: int, index: Index, blocked_squares, taken, wa
     shore = next((f.region for f in plan.floors if f.water and f"{f.name} bank".lower() == rule.within.lower()), None)
     # Scattered in a pond or river: art drawn in water (rocks with foam round them) is right there.
     in_water = any(f.water and f.region is region for f in plan.floors)
-    look_for = name if not in_water or set(naming.words(name)) & WET_WORDS else f"water {name}"
+    look_for = name if not in_water or set(naming.want_words(name)) & WET_WORDS else f"water {name}"
 
     def choose(i):
         a = index.pick(look_for, "prop", rule.size, seed=sc.seed + (i if rule.vary else 0), family_seed=sc.seed if rule.vary else None)

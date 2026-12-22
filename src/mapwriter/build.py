@@ -12,10 +12,13 @@ from .render.sketch import sketch
 from .scene import load as load_scene, load_floors
 
 
-def load_index(paths, tags=None) -> Index:
+def load_index(paths, tags=None, picks=None) -> Index:
     idx = Index.load(*paths)
     for t in tags or []:
         for note in idx.apply_tags(t):
+            print(f"Warning: {note}", file=sys.stderr)
+    for f in picks or []:
+        for note in idx.load_casts(f):
             print(f"Warning: {note}", file=sys.stderr)
     return idx
 

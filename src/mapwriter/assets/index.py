@@ -375,12 +375,24 @@ def _drop_route_word(ws: list[str], kind: str | None) -> list[str]:
     return ws
 
 
+CAST_SIZE = re.compile(r" \d+(?:\.\d+)?x\d+(?:\.\d+)?$")
+
+
+def cast_key(want: str, size=None) -> str:
+    """How a request is written in the picks file: 'round table', or 'round table 1x2' for one
+    size (short side first, since art is turned to fit)."""
+    key = " ".join(str(want).lower().split())
+    return key + (f" {min(size):g}x{max(size):g}" if size else "")
+
+
 class Index:
     def __init__(self, assets: list[Asset] | None = None):
         self.assets = assets or []
         self.pack_order = list(dict.fromkeys(a.pack for a in self.assets))
         self.main_pack: str | None = None      # the map's main style; None means the first pack listed
         self.styles: dict[str, dict | None] = {}
+        self.casts: dict[tuple[str, str], list[Asset]] = {}     # art the user chose: (kind, request) -> files
+        self.asked: list | None = None         # set to a list to record every request made of pick()
         self._by_kind: dict[str, list[Asset]] = {}
         self._reindex()
 
@@ -631,8 +643,15 @@ class Index:
     def _search(self, want, kind, size, limit):
         """As search(), with a third value per result: True when the picture looks unlike
         the files named for the thing (a handcart that has 'apple' in its name)."""
-        ws = [w for w in naming.words(want) if w not in SIZE_WORDS]
-        size_word = next((SIZE_WORDS[w] for w in naming.words(want) if w in SIZE_WORDS), 0)
+        out = self._search_words(want, kind, size, limit, naming.want_words(want))
+        plain = naming.words(want)
+        if not out and plain != naming.want_words(want):
+            out = self._search_words(want, kind, size, limit, plain)       # nothing under the likelier reading
+        return out
+
+    def _search_words(self, want, kind, size, limit, all_ws):
+        ws = [w for w in all_ws if w not in SIZE_WORDS]
+        size_word = next((SIZE_WORDS[w] for w in all_ws if w in SIZE_WORDS), 0)
         ws = _drop_route_word(ws, kind)
         if not ws:
             return []
@@ -775,6 +794,9 @@ class Index:
         if asset is None or not asset.footprint:
             return None
         area = asset.footprint[0] * asset.footprint[1]
+        if self.is_cast(want, asset, kind):          # keep to the user's own choices
+            less = [a for a in self.cast_for(want, kind) if a.footprint and a.footprint[0] * a.footprint[1] < area]
+            return max(less, key=lambda a: a.footprint[0] * a.footprint[1]) if less else None
         res = [(s, a) for s, a, u in self._search(want, kind, None, None)
                if not u and a.pack == asset.pack and a.footprint and a.footprint[0] * a.footprint[1] < area
                and not self.loose(want, a, kind)]
@@ -786,18 +808,58 @@ class Index:
         top = [a for a in top if a.footprint[0] * a.footprint[1] == big]
         return random.Random(f"{seed}:{want}:smaller:{area}").choice(top)
 
+    # ---------- the user's own choices ----------
+    def load_casts(self, path: str | os.PathLike) -> list[str]:
+        """Read the choices made on the casting sheet: {kind: {request: [asset ids]}}. They win
+        over any scoring. Returns notes on files that are no longer in the index."""
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        name = Path(path).name
+        if not isinstance(data, dict) or not all(isinstance(v, dict) for v in data.values()):
+            return [f"{name}: should hold kinds with requests under them, as written by mapwriter cast; ignored."]
+        by_id = {a.id: a for a in self.assets}
+        notes = []
+        for kind, picks in data.items():
+            for want, ids in picks.items():
+                ids = ids if isinstance(ids, list) else [ids]
+                got = [by_id[str(i)] for i in ids if str(i) in by_id]
+                if len(got) < len(ids):
+                    lost = next(str(i) for i in ids if str(i) not in by_id)
+                    notes.append(f"{name}: {lost}, chosen for '{want}', is not in the index.")
+                if got:
+                    self.casts[(str(kind), cast_key(str(want)))] = got
+        return notes
+
+    def cast_for(self, want: str, kind: str | None, size=None) -> list[Asset]:
+        """The art chosen for a request, at this size if there is a choice for it, else at any."""
+        if not self.casts or kind is None:
+            return []
+        return (self.casts.get((kind, cast_key(want, size))) if size else None) or self.casts.get((kind, cast_key(want)), [])
+
+    def is_cast(self, want: str, asset: Asset, kind: str | None = "prop") -> bool:
+        key = cast_key(want)
+        return any(k == kind and (w == key or CAST_SIZE.sub("", w) == key) and asset in got
+                   for (k, w), got in self.casts.items())
+
+    def unmet(self, want: str, asset: Asset, kind: str | None = "prop") -> list[str]:
+        """Words of a request that nothing about the chosen art answers: 'iron' for a wooden door."""
+        if self.is_cast(want, asset, kind):
+            return []
+        ws = _drop_route_word([w for w in naming.want_words(want) if w not in SIZE_WORDS], kind)
+        have = self._words[id(asset)][0] | asset.seen_colours | set(asset.guessed)
+        return [w for w in ws[:-1] if not expand(w) & have and ("grey" if w == "gray" else w) not in have]
+
     def loose(self, want: str, asset: "Asset", kind: str | None = "prop") -> bool:
         """True when ``asset`` matched ``want`` only through a synonym of its main noun,
         so the scene may get something rather different from what it asked for."""
-        ws = _drop_route_word([w for w in naming.words(want) if w not in SIZE_WORDS], kind)
-        if not ws:
+        ws = _drop_route_word([w for w in naming.want_words(want) if w not in SIZE_WORDS], kind)
+        if not ws or self.is_cast(want, asset, kind):
             return False
         # Also loose: only a part of the thing, such as a tree stump for 'tree'.
         return ws[-1] not in asset.all_words or bool((asset.all_words & PART_WORDS) - set(ws))
 
     def by_look(self, want: str, asset: "Asset", kind: str | None = "prop") -> bool:
         """True when ``asset`` matched ``want`` only through a word guessed from its picture."""
-        ws = _drop_route_word([w for w in naming.words(want) if w not in SIZE_WORDS], kind)
+        ws = _drop_route_word([w for w in naming.want_words(want) if w not in SIZE_WORDS], kind)
         return bool(ws) and not (expand(ws[-1]) & asset.all_words) and bool(expand(ws[-1]) & set(asset.guessed))
 
     # Packs such as Forgotten Adventures split some pieces into a base and a top
@@ -850,6 +912,11 @@ class Index:
         With ``small``, 1x1 art wins when there is any that is not only a loose match: 'apple'
         gets an apple rather than a handcart of apples from another pack.
         """
+        if self.asked is not None:
+            self.asked.append((kind, want, size))
+        cast = self.cast_for(want, kind, size)
+        if cast:
+            return random.Random(f"{seed}:{want}:{kind}:{size}").choice(cast)
         found = self._search(want, kind, size, limit=None)
         if not found:
             return None
@@ -876,7 +943,7 @@ class Index:
         first = min(rank.get(a.pack, 99) for a in top)
         top = [a for a in top if rank.get(a.pack, 99) == first]
         if family_seed is not None and len(top) > 1:
-            ws = [w for w in naming.words(want) if w not in SIZE_WORDS]
+            ws = [w for w in naming.want_words(want) if w not in SIZE_WORDS]
             mixed = bool(ws) and ws[-1] in MIXED_COLOUR_HEADS
             def family(a):
                 return (a.pack,) + tuple(w for w in naming.words(os.path.splitext(a.name)[0])
