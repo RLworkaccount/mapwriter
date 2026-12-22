@@ -289,6 +289,9 @@ def cmd_render(args):
     from .build import render_all, write_sketch
     plans = _plans(args)
     for floor, plan in plans:
+        if args.unlit and "unlit" not in plan.scene.versions:
+            plan.scene.versions.append("unlit")
+            plan.scene.ambient["unlit"] = (255, 255, 255)
         _floor_head(floor, plans)
         out = render_all(plan, args.out, args.format, args.quality, not args.no_foundry)
         write_sketch(plan, args.out)
@@ -497,6 +500,7 @@ def main(argv=None):
     p = sub.add_parser("render", help="paint the map and write all exports"); p.add_argument("scene")
     p.add_argument("-o", "--out", default="out"); p.add_argument("-f", "--format", default="webp", choices=["webp", "png", "jpg"])
     p.add_argument("-q", "--quality", type=int, default=88); p.add_argument("--no-foundry", action="store_true")
+    p.add_argument("--unlit", action="store_true", help="also write a version with no light painted in, for Foundry to light")
     _index_args(p); p.set_defaults(fn=cmd_render)
 
     p = sub.add_parser("new", help="make layouts from a template (tavern, shop, house, market, clearing, "

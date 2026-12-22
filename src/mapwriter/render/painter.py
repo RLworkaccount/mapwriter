@@ -197,7 +197,7 @@ class Painter:
             if o.kind == "arch":
                 continue              # an open gap: the wall ends either side are enough
             elif o.kind == "secret":
-                continue              # drawn as plain wall; the export still has the door
+                continue              # drawn as plain wall, and exported as wall too
             else:
                 if asset is not None:
                     im = alpha_crop(cv.raw(asset))
@@ -260,6 +260,8 @@ class Painter:
     def lit(self, base: Image.Image, version: str) -> Image.Image:
         sc = self.plan.scene
         cv = self.cv
+        if version == "unlit":
+            return base.convert("RGB")          # Foundry does the lighting
         ambient = sc.ambient.get(version, (200, 200, 200))
         strength = 0.35 if version == "day" else 1.0
         glow = 0.08 if version == "day" else 0.22

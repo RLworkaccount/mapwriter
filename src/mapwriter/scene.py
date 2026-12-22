@@ -584,7 +584,7 @@ def _parse(data: dict, source: str | None, floor: str, where: list[str]) -> Scen
         if v in lt and isinstance(lt[v], dict) and "ambient" in lt[v]:
             sc.ambient[v] = colour(lt[v]["ambient"])
     for v in sc.versions:
-        sc.ambient.setdefault(v, (200, 200, 200))
+        sc.ambient.setdefault(v, (255, 255, 255) if v == "unlit" else (200, 200, 200))
     return sc
 
 

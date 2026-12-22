@@ -12,6 +12,9 @@ Notes from reading the importer's code (Universal Battlemap Importer 6.1, Foundr
 - Secret doors are left as plain wall in the file. The format has no secret door,
   and a normal door would show players where it is. Make it a secret door in Foundry
   by hand (the check image marks it in purple).
+- The importer reads neither baked_lighting nor ambient_light, so the scene's darkness is
+  set in Foundry by hand. The unlit version has no light painted in, for Foundry to light.
+- The format has no open doors: a door marked open: true is painted open and arrives closed.
 - Windows come in as walls that block movement and let sight and light through
   only from close by (10 ft), unless "Openable Windows" is ticked in the importer's
   settings, which makes them doors.
@@ -47,7 +50,8 @@ def _portal(a, b, closed):
 
 def uvtt_data(plan: Plan, image: Image.Image | None, fmt="webp", quality=88, step=2.0, light_scale=LIGHT_SCALE,
               version: str | None = None):
-    """version (day, night, sunset...) keeps only that version's lights and uses its ambient.
+    """version (day, night, sunset...) keeps only that version's lights and uses its ambient;
+    unlit has no light painted in, so it takes the night's lights and a white ambient.
     Left out, every light is written with the night ambient."""
     sc = plan.scene
     # For sight, every opening is a gap; windows and doors come back as portals.
@@ -68,13 +72,13 @@ def uvtt_data(plan: Plan, image: Image.Image | None, fmt="webp", quality=88, ste
             portals.append(_portal(o.a, o.b, o.kind != "window"))
     lights = [{"position": {"x": L.at[0], "y": L.at[1]}, "range": L.radius, "intensity": round(L.intensity * light_scale, 2),
                "color": "ff%02x%02x%02x" % tuple(L.colour), "shadows": True} for L in plan.lights
-              if version is None or L.when in ("both", version)]
+              if version is None or L.when in ("both", "night" if version == "unlit" else version)]
     ambient = sc.ambient.get(version or "night") or sc.ambient.get("night", (80, 86, 130))
     data = {"format": 0.3,
             "resolution": {"map_origin": {"x": 0, "y": 0}, "map_size": {"x": sc.width, "y": sc.height},
                            "pixels_per_grid": sc.px_per_square},
             "line_of_sight": los, "objects_line_of_sight": [], "portals": portals,
-            "environment": {"baked_lighting": True, "ambient_light": "ff%02x%02x%02x" % tuple(ambient)},
+            "environment": {"baked_lighting": version != "unlit", "ambient_light": "ff%02x%02x%02x" % tuple(ambient)},
             "lights": lights}
     if image is not None:
         buf = io.BytesIO()
