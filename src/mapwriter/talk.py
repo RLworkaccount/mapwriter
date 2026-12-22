@@ -42,6 +42,9 @@ seed: 1                         ground: grass          style: { walls: stone wal
 rooms:   - { name, box: [x0, y0, x1, y1] or shape: [[x, y], ...] (straight edges only), floor: words,
              doors: [{ wall: south, at: 6 }], windows: [{ wall: north, at: [3, 8] }], arches: [...] }
            door kinds: door, double (2 wide), secret; add open: true for an open door. walls: none for no walls.
+buildings: - { name, kind: house/farmhouse/manor/tavern/shop/smithy/temple/guardhouse, box: [x0, y0, x1, y1], front: south,
+             floors: [cellar, ground, upper], rooms: [kitchen, bedroom x2], path: dirt path }   (laid out and furnished for you)
+dungeons:  - { name, theme: crypt/prison/mine/dungeon, box: [x0, y0, x1, y1], rooms: 10, loops: none/few/some/many, secret: 1, locked: 1, traps: 2 }
 areas:   - { name, box/shape/circle: [x, y, r], floor: words, rough: 0.3, soft: 0.3, smooth: false }
 paths:   - { name, points: [[x, y], ...], width: 2, floor: dirt path, rough: 0.25, curve: true }
 water:   - { name, circle/box/shape (a pond) or points + width (a river), bank: { floor: mud, width: 0.6 } }
@@ -55,6 +58,8 @@ notes:   - { at: [x, y], text: "for the GM key" }
 
 RULES = """\
 - Grid squares are 5 ft. Keep rooms a believable size: a bedroom about 3 x 4 squares, a tavern common room 10 x 8 or more.
+- For a whole building or dungeon, consider `buildings:` or `dungeons:` first: they lay out and furnish the rooms.
+  Write rooms by hand when the user describes a particular layout.
 - Every walled room needs a door or arch, and doors should not open straight into furniture.
 - Put furniture where people would use it: chairs by tables, beds and shelves against walls (`along:`).
 - Use `want:` words from the word list below where you can; they are what the user's packs contain.
@@ -100,11 +105,13 @@ def guess_template(text: str) -> str | None:
                        ("temple", "temple"), ("church", "temple"), ("chapel", "temple"), ("shrine", "temple"),
                        ("guardhouse", "guardhouse"), ("guard house", "guardhouse"), ("barracks", "guardhouse"),
                        ("jail", "guardhouse"), ("tavern", "tavern"), ("inn", "tavern"), ("pub", "tavern"), ("alehouse", "tavern"),
+                       ("crypt", "crypt"), ("tomb", "crypt"), ("catacomb", "crypt"), ("barrow", "crypt"), ("mausoleum", "crypt"),
+                       ("prison", "prison"), ("dungeon", "dungeon"), ("mine", "mine"), ("mineshaft", "mine"),
                        ("shop", "shop"), ("store", "shop"), ("apothecary", "shop"),
                        ("market", "market"), ("square", "market"), ("fair", "market"),
-                       ("clearing", "clearing"), ("forest", "clearing"), ("wood", "clearing"), ("camp", "clearing"), ("glade", "clearing"),
+                       ("clearing", "clearing"), ("forest", "clearing"), ("woods", "clearing"), ("woodland", "clearing"), ("camp", "clearing"), ("glade", "clearing"),
                        ("house", "house"), ("cottage", "house"), ("home", "house"), ("hut", "house")]:
-        if re.search(rf"\b{word}", t):
+        if re.search(rf"\b{word}(?:s|es)?\b", t):
             return kind
     return None
 

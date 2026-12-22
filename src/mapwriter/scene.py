@@ -12,6 +12,8 @@ from pathlib import Path
 
 import yaml
 
+from .keys import check_keys
+
 SIDES = ("north", "south", "east", "west")
 
 COLOURS = {
@@ -249,6 +251,7 @@ class Scene:
     ambient: dict = field(default_factory=lambda: {"day": (246, 240, 228), "night": (74, 82, 128)})
     source: str | None = None
     style_pack: str | None = None       # style: { pack }: the pack whose look the map keeps to
+    ignored: list[str] = field(default_factory=list)    # warnings about keys that nothing reads
     match_style: bool = False           # style: { match: true }: grade mixed-in art towards it
 
     def room(self, name: str) -> Room:
@@ -268,7 +271,10 @@ class Scene:
 def _pt(v, what):
     if not (isinstance(v, (list, tuple)) and len(v) == 2):
         raise SceneError(f"{what} should be [x, y], got {v!r}")
-    return float(v[0]), float(v[1])
+    try:
+        return float(v[0]), float(v[1])
+    except (TypeError, ValueError):
+        raise SceneError(f"{what} should be two numbers [x, y], got {v!r}") from None
 
 
 def _circle(c, what, steps=48):
@@ -360,6 +366,8 @@ def _wall_look(spec, what) -> WallLook:
 
 
 def _free_opening(spec, kind, what):
+    if "from" not in spec or "to" not in spec:
+        raise SceneError(f"{what}: give both ends, from: [x, y] and to: [x, y]")
     a = _pt(spec["from"], what); b = _pt(spec["to"], what)
     if a[0] != b[0] and a[1] != b[1]:
         raise SceneError(f"{what}: openings must be straight across or down")
@@ -367,8 +375,25 @@ def _free_opening(spec, kind, what):
 
 
 def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene:
+    """Read scene data. Every mistake in it comes out as a SceneError that says where it is."""
+    where = ["the scene"]
+    try:
+        return _parse(data, source, floor, where)
+    except KeyError as e:
+        raise SceneError(f"{where[0]} needs {e.args[0]}:") from e
+    except SceneError:
+        raise
+    except (TypeError, ValueError, AttributeError) as e:
+        raise SceneError(f"{where[0]} has a value MapWriter can't read ({e})") from e
+
+
+def _parse(data: dict, source: str | None, floor: str, where: list[str]) -> Scene:
     if not isinstance(data, dict):
         raise SceneError("The scene file should be a YAML mapping (name:, grid:, rooms: ...)")
+    try:
+        ignored = check_keys(data)
+    except ValueError as e:
+        raise SceneError(str(e)) from None
     if data.get("buildings") or data.get("dungeons"):
         from .places import BuildingError, expand
         try:
@@ -380,6 +405,8 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
         w, h = int(grid["width"]), int(grid["height"])
     except (KeyError, TypeError, ValueError):
         raise SceneError("grid: needs width and height in squares, e.g. grid: { width: 20, height: 14 }")
+    if w < 1 or h < 1:
+        raise SceneError(f"grid: width and height should be at least 1 square, got {w} x {h}")
     style = data.get("style") or {}
     sc = Scene(name=str(data.get("name", "Untitled map")), width=w, height=h,
                px_per_square=int(grid.get("px_per_square", 140)), seed=int(data.get("seed", 1)),
@@ -387,17 +414,17 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
                wall_style=style.get("walls", "stone wall"), door_style=style.get("doors", "wood door"),
                window_style=style.get("windows", "wood window"), source=source,
                style_pack=str(style["pack"]) if style.get("pack") else None,
-               match_style=bool(style.get("match", False)))
+               match_style=bool(style.get("match", False)), ignored=ignored)
 
     for i, a in enumerate(data.get("areas") or []):
-        what = f"areas[{i}] ({a.get('name', '?')})"
+        what = where[0] = f"areas[{i}] ({a.get('name', '?')})"
         if "floor" not in a:
             raise SceneError(f"{what} needs a floor")
         sc.areas.append(Area(str(a.get("name", f"area {i + 1}")), _poly(a, what, any_angle=True), str(a["floor"]),
                              float(a.get("soft", 0.3)), float(a.get("rough", 0.0)), bool(a.get("smooth", False))))
 
     for i, p in enumerate(data.get("paths") or []):
-        what = f"paths[{i}] ({p.get('name', '?') if isinstance(p, dict) else '?'})"
+        what = where[0] = f"paths[{i}] ({p.get('name', '?') if isinstance(p, dict) else '?'})"
         if not isinstance(p, dict) or "floor" not in p:
             raise SceneError(f"{what} needs a floor, e.g. floor: dirt path")
         pts = [_pt(q, what) for q in (p.get("points") or [])]
@@ -410,7 +437,7 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
                              float(p.get("soft", 0.3)), float(p.get("rough", 0.25)), bool(p.get("curve", True))))
 
     for i, wt in enumerate(data.get("water") or []):
-        what = f"water[{i}] ({wt.get('name', '?') if isinstance(wt, dict) else '?'})"
+        what = where[0] = f"water[{i}] ({wt.get('name', '?') if isinstance(wt, dict) else '?'})"
         if not isinstance(wt, dict):
             raise SceneError(f"{what}: give a pond as circle/box/shape, or a river as points: [[x, y], ...]")
         bank = wt.get("bank", {})
@@ -436,7 +463,7 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
         sc.water.append(w)
 
     for i, r in enumerate(data.get("rooms") or []):
-        what = f"rooms[{i}] ({r.get('name', '?')})"
+        what = where[0] = f"rooms[{i}] ({r.get('name', '?')})"
         poly = _poly(r, what)
         walls = r.get("walls", "default")
         if walls in (False, "none", "no", None):
@@ -447,7 +474,7 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
         room.see_through, room.wall_thickness = rl.see_through, rl.thickness
         for key, kind in (("doors", "door"), ("windows", "window"), ("arches", "arch")):
             for j, o in enumerate(r.get(key) or []):
-                w2 = f"{what} {key}[{j}]"
+                w2 = where[0] = f"{what} {key}[{j}]"
                 if isinstance(o, dict) and "from" in o:
                     room.openings.append(_free_opening(o, o.get("kind", kind), w2))
                 elif isinstance(o, dict) and "wall" in o:
@@ -457,7 +484,7 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
         sc.rooms.append(room)
 
     for i, wl in enumerate(data.get("walls") or []):
-        what = f"walls[{i}]"
+        what = where[0] = f"walls[{i}]"
         look = WallLook()
         if isinstance(wl, dict):
             look = _wall_look(wl, what)
@@ -481,10 +508,11 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
 
     for key, kind in (("doors", "door"), ("windows", "window"), ("arches", "arch")):
         for j, o in enumerate(data.get(key) or []):
-            sc.openings.append(_free_opening(o, o.get("kind", kind), f"{key}[{j}]"))
+            where[0] = f"{key}[{j}]"
+            sc.openings.append(_free_opening(o, o.get("kind", kind), where[0]))
 
     for i, p in enumerate(data.get("props") or []):
-        what = f"props[{i}]"
+        what = where[0] = f"props[{i}]"
         if not isinstance(p, dict) or not (p.get("want") or p.get("file")):
             raise SceneError(f"{what}: each prop needs want: (words) or file: (an exact asset)")
         size = p.get("size")
@@ -507,7 +535,7 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
             raise SceneError(f"{what}: along should be one of {', '.join(SIDES)}")
 
     for i, sp in enumerate(data.get("scatter") or []):
-        what = f"scatter[{i}]"
+        what = where[0] = f"scatter[{i}]"
         if not isinstance(sp, dict) or not sp.get("want"):
             raise SceneError(f"{what}: each scatter rule needs want: (words), e.g. want: oak tree")
         what += f" ({sp['want']})"
@@ -536,21 +564,27 @@ def parse(data: dict, source: str | None = None, floor: str = "ground") -> Scene
         sc.scatter.append(rule)
 
     for i, l in enumerate(data.get("lights") or []):
-        what = f"lights[{i}]"
+        what = where[0] = f"lights[{i}]"
         sc.lights.append(Light(_pt(l["at"], what), float(l.get("radius", 6)), colour(l.get("colour", l.get("color"))),
                                float(l.get("intensity", 0.8)), str(l.get("when", "both")), l.get("room")))
 
     for i, n in enumerate(data.get("notes") or []):
-        sc.notes.append(Note(_pt(n["at"], f"notes[{i}]"), str(n["text"])))
+        where[0] = f"notes[{i}]"
+        sc.notes.append(Note(_pt(n["at"], where[0]), str(n["text"])))
 
     lt = data.get("lighting") or {}
+    where[0] = "lighting"
+    if not isinstance(lt, dict) or not isinstance(lt.get("versions", []), (list, str)):
+        raise SceneError("lighting should look like { versions: [day, night], night: { ambient: '#4a5280' } }")
+    if isinstance(lt.get("versions"), str):
+        lt = {**lt, "versions": [lt["versions"]]}
     if "versions" in lt:
         sc.versions = list(lt["versions"])
     for v in dict.fromkeys(["day", "night", *sc.versions]):     # every listed version, sunset too
         if v in lt and isinstance(lt[v], dict) and "ambient" in lt[v]:
             sc.ambient[v] = colour(lt[v]["ambient"])
     for v in sc.versions:
-        sc.ambient.setdefault(v, (200, 200, 200))
+        sc.ambient.setdefault(v, (255, 255, 255) if v == "unlit" else (200, 200, 200))
     return sc
 
 

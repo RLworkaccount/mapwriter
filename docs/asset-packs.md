@@ -13,7 +13,7 @@ Take `Furniture/Tables/Round_Tables/Table_Round_Wood_Ashen_A2_2x2.webp`:
 
 ## How art is picked
 
-A scene asks for things in plain words (`oak tree`, `dirt path`, `crate`). The last word is the thing itself; the others describe it. Among the files that match, MapWriter prefers:
+A scene asks for things in plain words (`oak tree`, `dirt path`, `crate`). The last word is the thing itself; the others describe it. In phrases such as `barrel of ale`, `statue of a knight`, `table with candles` or `chair, overturned`, the thing itself comes first. Among the files that match, MapWriter prefers:
 
 - files named for the thing itself (`Dirt_A_01` for `dirt`, not `Stone_Floor_Dirt`), and whole items over lids, parts and ready-made arrangements;
 - plain versions over seasonal or special ones: a `tree` is not a Christmas tree, an autumn-red tree or a Feywild bush unless the scene says so (`christmas tree`, `red tree`), and plants come green unless a colour is named;
@@ -130,6 +130,23 @@ writes `asset-browser/index.html` and small thumbnails of your art. Open the pag
 - Correct a picture: add words or change its kind, then **Download tags.yaml**. Use the file with `-t tags.yaml` (or copy its lines into yours). Corrections are remembered in that browser until you clear them.
 
 Thumbnails are made once and only remade when a file changes. For a very large library, `--pack NAME` limits the page to one pack, and `--no-thumbs` shows the original files instead (no copies made, but the page is slower).
+
+## The casting sheet
+
+When MapWriter keeps picking the wrong picture for something, choose the right one yourself, once per pack:
+
+```bash
+mapwriter cast -o casting                    # everything the building and dungeon generators ask for
+mapwriter cast scenes/my-inn.yaml -o casting # what one scene asks for
+```
+
+Open `casting/index.html`. Each row is one request (`round table`, `iron door`, `grey sarcophagus`) with the likeliest art from your packs, and the picture used now is marked. Click the one you want, or several to vary between them, then press **Download mapwriter-picks.yaml**. Put that file in the folder you run MapWriter from and it is used from then on. Keep it somewhere else with `--picks FILE`.
+
+- Your choice beats every rule in "How art is picked". Rows you leave alone are picked as before.
+- Rows for things that come in several sizes have their own size, such as `round table 1x1`. Delete the size from the name in the file and the choice covers every size without its own row.
+- `mapwriter render` and `check` print a note when part of a request wasn't met, such as `iron door` painted with a wooden door. Those are good rows to look at first.
+
+The page holds copies of your packs' art and the picks file names files in them, so keep both off public sites.
 
 ## Mixing packs
 

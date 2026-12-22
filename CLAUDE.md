@@ -25,6 +25,8 @@ src/mapwriter/
   places/dungeon.py  v0.5 dungeon generator: box + theme -> rooms (some L/T), corridors (label: false pieces joined by arches), doors/secret doors, stairs, GM notes for locks and traps
   places/building.py v0.5 building generator: footprint + kind -> rooms, hallway, doors, windows, furniture, floors with lined-up stairs (expanded before parsing; scene.load_floors gives one Scene per floor)
   scene.py           YAML -> Scene dataclasses, with friendly SceneError messages
+  scene-format.md    copy of docs/scene-format.md for installed copies (a test keeps them the same)
+  keys.py            the keys each part of a scene takes; warns about misspelt ones
   geometry.py        merge walls, cut openings, reachability flood fill, outdoor Regions (rough outlines, path strips)
   plan.py            Scene + Index -> Plan (chosen art, placed props, walls, lights, warnings)
   render/canvas.py   Pillow canvas in grid squares, tiling, shadows, radial lights
@@ -32,6 +34,7 @@ src/mapwriter/
   render/sketch.py   block plan PNG
   export/uvtt.py     .dd2vtt (Universal Battlemap Importer)
   export/keymap.py   GM key and wall/door/light check images
+  cast.py            `mapwriter cast`: page to choose the art for each request -> mapwriter-picks.yaml, which beats scoring
   browse.py          `mapwriter browse`: local asset browser page (thumbnails, look-alikes, corrections -> tags.yaml)
   build.py           high-level steps used by the CLI
   cli.py             `mapwriter` command

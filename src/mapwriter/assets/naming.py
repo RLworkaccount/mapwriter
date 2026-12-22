@@ -56,6 +56,8 @@ IRREGULAR = {"shelves": "shelf", "benches": "bench", "boxes": "box", "glasses": 
 def singular(w: str) -> str:
     if w in IRREGULAR:
         return IRREGULAR[w]
+    if w.endswith("shelves"):
+        return w[:-3] + "f"                 # bookshelves
     if len(w) > 5 and w.endswith(("ches", "shes", "xes")):
         return w[:-2]                       # bushes, benches, boxes
     if len(w) > 4 and w.endswith("ies"):
@@ -84,6 +86,26 @@ def words(text: str) -> list[str]:
             continue
         out.append(w)
     return out
+
+
+# 'a pile of crates' is about the crates; 'a barrel of ale' is about the barrel.
+GROUPING = {"pile", "heap", "stack", "row", "pair", "set", "bunch", "bundle", "cluster", "group", "line", "suit",
+            "piece", "bed", "patch", "scatter", "handful"}
+FILLER = {"a", "an", "with", "full", "in", "on", "for", "some", "of", "the", "and"}
+PHRASE_RE = re.compile(r"\s*,\s*|\s+(?:full of|filled with|covered in|covered with|made of|of|with|holding|containing)\s+", re.I)
+
+
+def want_words(want: str) -> list[str]:
+    """The words of a request with the thing itself last: 'barrel of ale' gives ale, barrel
+    and 'chair, overturned' gives overturned, chair. File names keep to words()."""
+    parts = [p for p in PHRASE_RE.split(want.strip()) if p.strip()]
+    if len(parts) > 1:
+        first = words(parts[0])
+        if first and first[-1] in GROUPING and re.search(r"\bof\b", want, re.I):
+            parts = [parts[0]] + parts[2:] + [parts[1]]
+        else:
+            parts = parts[1:] + parts[:1]
+    return [w for p in parts for w in words(p) if w not in FILLER]
 
 
 def footprint(name: str):

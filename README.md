@@ -47,13 +47,17 @@ mapwriter look -i mapwriter-index.json
 # Look through your packs and fix any tags on a local page (asset-browser/index.html)
 mapwriter browse -o asset-browser
 
-# 4. Check, sketch and paint a scene
-mapwriter check examples/tavern.yaml
-mapwriter sketch examples/tavern.yaml -o out
-mapwriter render examples/tavern.yaml -o out
+# Optional: choose the art for each thing the generators ask for (casting/index.html)
+mapwriter cast -o casting
+
+# 4. Make a scene to start from, then check, sketch and paint it
+mapwriter new tavern -o scenes
+mapwriter check scenes/tavern-a.yaml
+mapwriter sketch scenes/tavern-a.yaml -o out
+mapwriter render scenes/tavern-a.yaml -o out
 ```
 
-`render` writes these files to `out/`:
+The repository's `examples/` folder has more scenes to try. `render` writes these files to `out/`, here for `examples/tavern.yaml`:
 
 | File | What it is |
 |---|---|
@@ -62,6 +66,8 @@ mapwriter render examples/tavern.yaml -o out
 | `the-sleepy-badger-key.jpg` | GM copy with room names and numbered notes |
 | `the-sleepy-badger-check.jpg` | Walls red, doors green, windows yellow, arches blue, light ranges |
 | `the-sleepy-badger-sketch.png` | Block plan with grid numbers |
+
+Add `--unlit` to `render` for one more map and `.dd2vtt` with no light painted in, so Foundry's own lights do the work. Set the scene's darkness in Foundry yourself.
 
 Find art by words with `mapwriter search "round table"` or `mapwriter search planks -k floor`.
 

@@ -5,6 +5,7 @@
     mapwriter index FOLDER... -o index.json scan asset folders
     mapwriter look -i index.json            measure each picture, so picking goes by the art too
     mapwriter browse -o asset-browser       a local page to look through your packs and fix tags
+    mapwriter cast                          choose once which art your maps use, on a local page
     mapwriter search "round table"          find assets by words
     mapwriter check scene.yaml              list problems with a scene
     mapwriter sketch scene.yaml             quick block plan (PNG)
@@ -24,11 +25,14 @@ from pathlib import Path
 from . import __version__
 
 DEFAULT_INDEX = "mapwriter-index.json"
+DEFAULT_PICKS = "mapwriter-picks.yaml"
 
 
 def _index_args(p):
     p.add_argument("-i", "--index", action="append", help=f"asset index file (default: {DEFAULT_INDEX}); repeat for several")
     p.add_argument("-t", "--tags", action="append", help="tags.yaml with your own tag corrections")
+    p.add_argument("--picks", action="append", metavar="FILE",
+                   help=f"art chosen on the casting sheet (default: {DEFAULT_PICKS} if it is here)")
 
 
 def _load(args):
@@ -40,7 +44,13 @@ def _load(args):
     tags = list(args.tags or [])
     if not tags and os.path.exists("tags.yaml"):
         tags = ["tags.yaml"]
-    return load_index(paths, tags)
+    picks = list(getattr(args, "picks", None) or [])
+    for p in picks:
+        if not os.path.exists(p):
+            sys.exit(f"No picks file at {p}. Make one with: mapwriter cast")
+    if not picks and os.path.exists(DEFAULT_PICKS):
+        picks = [DEFAULT_PICKS]
+    return load_index(paths, tags, picks)
 
 
 def cmd_starter(args):
@@ -141,6 +151,19 @@ def cmd_browse(args):
         print("Tip: run mapwriter look first to add colours, look-alikes and guessed words to the page.")
 
 
+def cmd_cast(args):
+    from .cast import requests, write_sheet
+    from .scene import SceneError
+    idx = _load(args)
+    try:
+        asked = requests(args.scenes)
+    except SceneError as e:
+        sys.exit(f"Scene problem: {e}")
+    p = write_sheet(idx, asked, args.out, per_row=args.options, workers=args.workers)
+    print(f"Casting sheet: {p} ({len(asked)} things to choose art for). Open it in your browser; it stays on this computer.")
+    print(f"Click the art you want, download {DEFAULT_PICKS}, and put it in the folder you run MapWriter from.")
+
+
 def cmd_look(args):
     from .assets.index import Index
     paths = args.index or [DEFAULT_INDEX]
@@ -226,6 +249,12 @@ def _report(plan):
             print(f"  - {w}")
     else:
         print("No problems found.")
+    if plan.notes:
+        print("Art that isn't quite what was asked for (choose your own with: mapwriter cast <scene>):")
+        for n in plan.notes[:8]:
+            print(f"  - {n}")
+        if len(plan.notes) > 8:
+            print(f"  ... and {len(plan.notes) - 8} more")
 
 
 def cmd_check(args):
@@ -237,6 +266,10 @@ def cmd_check(args):
         print(f"{sc.name}: {sc.width} x {sc.height} squares, {len(sc.rooms)} rooms, {len(plan.openings)} openings, "
               f"{len(plan.props)} props ({found} with art), {len(plan.lights)} lights")
         if args.verbose:
+            from .plan import picks
+            for kind, want, a in picks(plan):
+                if kind != "prop":
+                    print(f"  {kind:7} {want:24} {a.id if a else '(no art)'}")
             for p in plan.props:
                 print(f"  {p.want:24} {str(p.box):28} {p.asset.id if p.asset else '(no art)'}")
         _report(plan)
@@ -256,6 +289,9 @@ def cmd_render(args):
     from .build import render_all, write_sketch
     plans = _plans(args)
     for floor, plan in plans:
+        if args.unlit and "unlit" not in plan.scene.versions:
+            plan.scene.versions.append("unlit")
+            plan.scene.ambient["unlit"] = (255, 255, 255)
         _floor_head(floor, plans)
         out = render_all(plan, args.out, args.format, args.quality, not args.no_foundry)
         write_sketch(plan, args.out)
@@ -427,6 +463,13 @@ def main(argv=None):
     p.add_argument("--workers", type=int, default=8, help="thumbnails to make at once")
     p.set_defaults(fn=cmd_browse)
 
+    p = sub.add_parser("cast", help="write a local page for choosing the art behind each thing a map asks for")
+    p.add_argument("scenes", nargs="*", help="scene files to cast (default: everything the building and dungeon generators use)")
+    _index_args(p); p.add_argument("-o", "--out", default="casting", help="folder for the page and thumbnails")
+    p.add_argument("-n", "--options", type=int, default=12, help="how many pictures to offer for each thing (default 12)")
+    p.add_argument("--workers", type=int, default=8, help="thumbnails to make at once")
+    p.set_defaults(fn=cmd_cast)
+
     p = sub.add_parser("look", help="measure each picture in an index: shape, colours, style, seamless tiles")
     p.add_argument("-i", "--index", action="append", help=f"asset index file to update (default: {DEFAULT_INDEX})")
     p.add_argument("--workers", type=int, default=8, help="pictures to read at once")
@@ -457,10 +500,11 @@ def main(argv=None):
     p = sub.add_parser("render", help="paint the map and write all exports"); p.add_argument("scene")
     p.add_argument("-o", "--out", default="out"); p.add_argument("-f", "--format", default="webp", choices=["webp", "png", "jpg"])
     p.add_argument("-q", "--quality", type=int, default=88); p.add_argument("--no-foundry", action="store_true")
+    p.add_argument("--unlit", action="store_true", help="also write a version with no light painted in, for Foundry to light")
     _index_args(p); p.set_defaults(fn=cmd_render)
 
     p = sub.add_parser("new", help="make layouts from a template (tavern, shop, house, market, clearing, "
-                                   "manor, farmhouse, smithy, temple, guardhouse)")
+                                   "manor, farmhouse, smithy, temple, guardhouse, crypt, prison, mine, dungeon)")
     p.add_argument("template"); p.add_argument("-o", "--out", default="scenes")
     p.add_argument("-n", "--options", type=int, default=3, choices=range(1, 9), metavar="N", help="how many layouts (default 3)")
     p.add_argument("--seed", type=int, default=1, help="change for different details")

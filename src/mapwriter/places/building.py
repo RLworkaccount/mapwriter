@@ -235,6 +235,23 @@ def _programme(kind: str, area: float) -> list[Want]:
     return out
 
 
+def _inn_rooms(wants: list[Want], frame: Frame, wing) -> list[Want]:
+    """An inn's rooms once it has a guest corridor: enough bedrooms to fill the corridor, and
+    in a big inn a dining room and snugs, so the common room doesn't swell into a barn."""
+    side, depth, pw = wing
+    along, across = (frame.W, frame.D) if side == "back" else (frame.D, frame.W)
+    n = max(2, min(8, round(along / (4 if depth <= 4 else 4.5))))
+    bed = TYPES["bedroom"]
+    out = [w for w in wants if w.t.rank < 4]
+    out += [Want(bed, area=bed.area, word="guest room") for _ in range(n)]
+    front = along * (across - depth - pw)
+    for word, need in (("dining room", 190), ("parlour", 240), ("study", 300), ("store room", 360)):
+        if front >= need:
+            t = TYPES[word]
+            out.append(Want(t, area=t.area * (1.6 if word == "dining room" else 1)))
+    return out
+
+
 def _title(key: str) -> str:
     return key[:1].upper() + key[1:]
 
@@ -378,13 +395,40 @@ def _share(rooms: list[Want], zones: list, rnd) -> list[list[Want]]:
     return got
 
 
-def _layout(frame: Frame, wants: list[Want], passage: bool, rnd):
+def _wing(W: int, D: int) -> list[tuple[str, int, int]]:
+    """Ways to give an inn a row of guest rooms along its own corridor: (side, depth of the
+    rooms, width of the corridor). The common room side keeps at least 8 squares."""
+    out = []
+    for side, along, across in (("back", W, D), ("side", D, W)):
+        if along < 9:
+            continue
+        pw = 2 if across >= 20 else 1
+        depth = min(6, max(3, round(across * 0.24)))
+        while depth > 3 and across - depth - pw < 8:
+            depth -= 1
+        if across - depth - pw >= 8:
+            out.append((side, depth, pw))
+    return out
+
+
+def _layout(frame: Frame, wants: list[Want], passage: bool, rnd, wing=None):
     """One try: canonical boxes for each room and the hallway squares."""
     W, D = frame.W, frame.D
     zones = []
     hall = set()
     pw = 0
-    if passage and W >= 8 and D >= 5:
+    if wing:
+        side, depth, pw = wing
+        if side == "back":
+            hall = {(x, y) for x in range(W) for y in range(depth, depth + pw)}
+            zones = [((0, depth + pw, W, D), "south"), ((0, 0, W, depth), "south")]
+        elif rnd.random() < 0.5:
+            hall = {(x, y) for x in range(depth, depth + pw) for y in range(D)}
+            zones = [((depth + pw, 0, W, D), "south"), ((0, 0, depth, D), "east")]
+        else:
+            hall = {(x, y) for x in range(W - depth - pw, W - depth) for y in range(D)}
+            zones = [((0, 0, W - depth - pw, D), "south"), ((W - depth, 0, W, D), "west")]
+    elif passage and W >= 8 and D >= 5:
         sw = 1 if W < 12 else 2
         if W >= 22 and rnd.random() < 0.5:
             sw = 3
@@ -403,7 +447,9 @@ def _layout(frame: Frame, wants: list[Want], passage: bool, rnd):
     else:
         zones = [((0, 0, W, D), "south")]
     order = sorted(wants, key=lambda w: (w.t.rank, rnd.random() * 0.6))
-    if len(zones) == 3:
+    if wing:
+        groups = [[w for w in order if w.t.rank < 4], [w for w in order if w.t.rank >= 4]]
+    elif len(zones) == 3:
         # front zones take the public rooms, the zone behind the cross passage the private ones
         front_cap = sum((z[2] - z[0]) * (z[3] - z[1]) for z, _ in zones[:2])
         all_cap = front_cap + (zones[2][0][2] - zones[2][0][0]) * (zones[2][0][3] - zones[2][0][1])
@@ -593,8 +639,8 @@ class Try:
     walk: int = 0          # dead-end rooms you have to walk through
 
 
-def _attempt(frame: Frame, wants: list[Want], names: dict, passage: bool, rnd) -> Try:
-    placed, hall, dropped = _layout(frame, wants, passage, rnd)
+def _attempt(frame: Frame, wants: list[Want], names: dict, passage: bool, rnd, wing=None) -> Try:
+    placed, hall, dropped = _layout(frame, wants, passage, rnd, wing)
     rooms: list[Made] = []
     if hall:
         sq = set()
@@ -606,12 +652,14 @@ def _attempt(frame: Frame, wants: list[Want], names: dict, passage: bool, rnd) -
     own = _owner(rooms)
     # The entrance: the hallway, or the first public room on the front wall.
     entrance = 0
-    if not hall:
-        front_rooms = [i for i, r in enumerate(rooms) if _outer_edges(r, own)[frame.front]]
+    if not hall or wing:
+        front_rooms = [i for i, r in enumerate(rooms) if r.box is not None and _outer_edges(r, own)[frame.front]]
         entrance = min(front_rooms, key=lambda i: (rooms[i].t.rank, -len(rooms[i].squares))) if front_rooms else 0
     links, degree, whole = _door_plan(rooms, own, entrance, rnd)
     score = 0.0 if whole else 100.0
     score += 50 * len(dropped)
+    if wing and not any(rooms[v].box is None and rooms[u].t.hub for u, v, _ in links):
+        score += 30                        # guests should reach their corridor from the common room
     walk = 0
     for i, r in enumerate(rooms):
         if r.box is None:
@@ -1003,7 +1051,8 @@ def _furnish(room: Made, f: Furnisher, rnd, ctx) -> dict:
         f.middle("red rug", 3, 2, margin=0, block=False)
         if area >= 60:
             f.long_table()
-        for _ in range(max(1, area // 10)):
+        # tables thin out as the room grows, to leave floor for a brawl
+        for _ in range(max(1, min(area, 90) // 10 + max(0, area - 90) // 28)):
             if f.table_set(margin=1) is None:
                 break
         f.against("bench", 3, 1, margin=1)
@@ -1339,6 +1388,20 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
     for i, w in enumerate(wants):
         w.idx = i
     room_names = _name_rooms(wants)
+    wings = []
+    if any(w.t.key == "common room" for w in wants) and p is False and "passage" not in spec and "hallway" not in spec:
+        # An inn with guest rooms gets a corridor to them, so nobody walks through a bedroom.
+        beds = [w for w in wants if w.t.rank >= 4]
+        if len(beds) >= 2 and len(wants) > len(beds):
+            wings = _wing(frame.W, frame.D)
+    if wings:
+        wing = random.Random(f"wing:{spec.get('seed', seed)}").choice(wings)
+        wings = [wing]
+        if not ground_rooms:
+            wants = _inn_rooms(wants, frame, wing)
+            for i, w in enumerate(wants):
+                w.idx = i
+            room_names = _name_rooms(wants)
     pre = f"{bname}: " if prefix else ""
     if not prefix and any((n).lower() in taken for n in room_names + ["Hall"]):
         pre = f"{bname}: "
@@ -1349,9 +1412,14 @@ def generate(spec: dict, seed: int = 1, map_size=None, prefix: bool = False, tak
     best = None
     for t in range(32):
         rnd = random.Random(f"building:{seed_word}:{t}")
-        tr = _attempt(frame, wants, names, bool(p), rnd)
+        tr = _attempt(frame, wants, names, bool(p), rnd, wings[0] if wings else None)
         if best is None or tr.score < best.score:
             best = tr
+    if wings and best.score >= 50:           # the corridor did not work out here: lay it out plainly
+        for t in range(32):
+            tr = _attempt(frame, wants, names, bool(p), random.Random(f"building:{seed_word}:{t}"))
+            if tr.score < best.score:
+                best = tr
     if best.walk:
         # Still walking through a cell or bedroom to reach another: try more layouts,
         # with a hallway as well when the plan did not insist on going without one.

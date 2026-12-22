@@ -42,6 +42,7 @@ GROUPS = [
     {"book", "tome"},
     {"stairs", "stair", "staircase", "steps"},
     {"wood", "wooden", "timber", "plank", "flooring"},
+    {"iron", "metal", "steel"},
     {"stone", "flagstone", "rock", "slate", "paving"},
     {"cobble", "cobblestone", "cobbles", "paving", "paved"},
     {"tile", "tiles", "tiled"},
