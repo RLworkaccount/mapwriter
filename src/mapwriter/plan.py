@@ -86,6 +86,7 @@ class Plan:
     props: list[Placed] = field(default_factory=list)
     lights: list[Light] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    fixed: list = field(default_factory=list)              # (Placed, Prop) for furniture set by at: or centre:
 
 
 LIGHT_DEFAULTS = [  # (word, radius, colour, intensity)
@@ -196,6 +197,7 @@ def _build(scene: Scene, index: Index) -> Plan:
     plan = Plan(scene)
     seed = scene.seed
     warn = plan.warnings.append
+    plan.warnings += scene.ignored
     loose_told: set[str] = set()
 
     def tell_if_loose(want, a, kind="prop"):
@@ -396,6 +398,8 @@ def _build(scene: Scene, index: Index) -> Plan:
                         overlap_ok |= sq
             plan.props.append(pl)
             seated.append((pl, p, [pl]))
+            if pl.layer == 1 and not p.overlap and (p.at is not None or p.centre is not None):
+                plan.fixed.append((pl, p))
             # Base pieces with a separate top (well roofs, glass display tops) get the top too.
             top = index.top_piece(a, seed + bi) if (a is not None and p.top) else None
             if top is not None:
@@ -438,6 +442,10 @@ def _build(scene: Scene, index: Index) -> Plan:
         x0, y0, x1, y1 = r.box
         if x0 < 0 or y0 < 0 or x1 > W or y1 > H:
             warn(f"Room '{r.name}' runs off the map ({r.box}; map is {W} x {H}).")
+    _check_overlaps(scene, plan, warn)
+    for pl, p in plan.fixed:
+        if squares(pl.box) & door_squares:
+            warn(f"'{pl.want}' at ({pl.box[0]:g}, {pl.box[1]:g}) stands in a doorway.")
     if plan.walls and scene.rooms:
         # Every walled room should be reachable from outside or from the first room.
         start = None
@@ -466,6 +474,32 @@ def _build(scene: Scene, index: Index) -> Plan:
             if inside and not any(s in reach for s in inside):
                 warn(f"Room '{r.name}' has no way in (no door or arch reaches it).")
     return plan
+
+
+def _check_overlaps(scene: Scene, plan: Plan, warn):
+    """Rooms that run into each other, and furniture set through a wall."""
+    walled = [r for r in scene.rooms if r.walls is not None]
+    cells = [{(x, y) for x in range(int(r.box[0]), int(math.ceil(r.box[2]))) for y in range(int(r.box[1]), int(math.ceil(r.box[3])))
+              if r.contains(x + 0.5, y + 0.5)} for r in walled]
+    for i, a in enumerate(cells):
+        for j in range(i + 1, len(cells)):
+            both = a & cells[j]
+            # a room wholly inside another (a cell in a hall) is a fair layout
+            if both and both != a and both != cells[j]:
+                warn(f"Rooms '{walled[i].name}' and '{walled[j].name}' overlap by {len(both)} square(s).")
+    if not plan.raw_walls:
+        return
+    for pl, p in plan.fixed:
+        x0, y0, x1, y1 = pl.box
+        m = 0.25                     # art may lean on a wall, but not stand astride it
+        for ax, ay, bx, by in plan.walls:
+            if ax == bx:
+                hit = x0 + m < ax < x1 - m and max(min(ay, by), y0 + m) < min(max(ay, by), y1 - m)
+            else:
+                hit = y0 + m < ay < y1 - m and max(min(ax, bx), x0 + m) < min(max(ax, bx), x1 - m)
+            if hit:
+                warn(f"'{pl.want}' at ({x0:g}, {y0:g}) stands across a wall.")
+                break
 
 
 SEAT_WORDS = {"chair", "armchair", "seat", "stool", "bench", "pew", "throne", "sofa", "couch"}

@@ -1213,8 +1213,7 @@ def _stairs(sc):
 
 def test_floors_line_up_with_stairs_in_the_same_place(starter):
     from mapwriter.places import floors
-    data = _building_scene("manor", [3, 3, 27, 19], floors=["upper", "Basement", "ground"], path="dirt path",
-                           scatter=None)
+    data = _building_scene("manor", [3, 3, 27, 19], floors=["upper", "Basement", "ground"], path="dirt path")
     data["scatter"] = [{"want": "bush", "in": "map", "count": 3}]
     assert floors(data) == ["cellar", "ground", "upper"]
     scenes = {f: parse(data, floor=f) for f in floors(data)}
@@ -1539,3 +1538,56 @@ def test_coffins_come_with_their_lids_on():
     idx = Index([describe(n, "P", "/p") for n in names])
     for seed in range(5):
         assert idx.pick("grey sarcophagus", size=(2, 3), seed=seed).name == "Sarcophagus_Stone_Granite_Lid_C2_2x3.webp"
+
+
+# ------------------------------------------------------------------ clear messages for faulty scenes
+def _small(**over):
+    d = {"name": "t", "grid": {"width": 12, "height": 10}, "ground": "grass",
+         "rooms": [{"name": "A", "box": [1, 1, 8, 8], "floor": "planks", "doors": [{"wall": "south", "at": 3}]}],
+         "props": [{"want": "table", "at": [3, 3]}]}
+    d.update(over)
+    return d
+
+
+def test_misspelt_keys_are_warned_about(starter):
+    d = _small(prop=[{"want": "chair", "at": [2, 2]}])
+    d["props"][0]["rotation"] = 90
+    w = build(parse(d), starter).warnings
+    assert any("'prop'" in x and "'props'" in x for x in w)
+    assert any("'rotation'" in x and "'rot'" in x for x in w)
+    assert not build(parse(_small()), starter).warnings
+
+
+@pytest.mark.parametrize("over, words", [
+    ({"lights": [{"radius": 4}]}, "lights.0. needs at"),
+    ({"notes": [{"at": [1, 1]}]}, "notes.0. needs text"),
+    ({"doors": [{"from": [3, 8]}]}, "both ends"),
+    ({"doors": [{"from": [3, 8], "to": [4, 8], "kind": "iron"}]}, "want: iron door"),
+    ({"seed": "abc"}, "seed should be a number"),
+    ({"rooms": ["A"]}, "rooms.0. should be a mapping"),
+    ({"props": {"want": "table"}}, "should be a list"),
+    ({"props": [{"want": 5, "at": [1, 1]}]}, "should be words"),
+    ({"props": [{"want": "table", "at": ["x", 1]}]}, "two numbers"),
+    ({"props": [{"want": "table", "at": [1, 1], "scale": "big"}]}, "props.0."),
+    ({"grid": {"width": 0, "height": 5}}, "at least 1 square"),
+])
+def test_faulty_scenes_say_where_the_mistake_is(over, words):
+    with pytest.raises(SceneError, match=words):
+        parse(_small(**over))
+
+
+def test_overlapping_rooms_and_furniture_in_walls_and_doorways(starter):
+    d = _small()
+    d["rooms"].append({"name": "B", "box": [5, 5, 11, 9], "doors": [{"wall": "east", "at": 7}]})
+    d["props"] += [{"want": "table", "at": [7.5, 2], "size": [1, 2]}, {"want": "crate", "at": [3, 7], "layer": 1}]
+    w = " ".join(build(parse(d), starter).warnings)
+    assert "'A' and 'B' overlap by 9" in w and "across a wall" in w and "stands in a doorway" in w
+
+
+def test_every_key_in_the_format_guide_is_known():
+    import re
+    import yaml
+    from mapwriter.keys import check_keys
+    guide = (HERE.parent / "docs" / "scene-format.md").read_text(encoding="utf-8")
+    for block in re.findall(r"```yaml\n(.*?)```", guide, re.S):
+        assert check_keys(yaml.safe_load(block)) == []
