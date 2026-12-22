@@ -1591,3 +1591,96 @@ def test_every_key_in_the_format_guide_is_known():
     guide = (HERE.parent / "docs" / "scene-format.md").read_text(encoding="utf-8")
     for block in re.findall(r"```yaml\n(.*?)```", guide, re.S):
         assert check_keys(yaml.safe_load(block)) == []
+
+
+# ------------------------------------------------------------------ phrases, unmet words and the casting sheet
+def _names(*files):
+    return Index([describe(f, "p", "/x", px=[200, 200]) for f in files])
+
+
+def test_phrases_put_the_thing_itself_first():
+    w = naming.want_words
+    assert w("barrel of ale")[-1] == "barrel" and w("statue of a knight") == ["knight", "statue"]
+    assert w("table with candles")[-1] == "table" and w("chair, overturned")[-1] == "chair"
+    assert w("pile of crates")[-1] == "crate" and w("small round table") == ["small", "round", "table"]
+    assert w("bookshelves full of scrolls")[-1] == "bookshelf"
+
+
+def test_iron_door_is_metal_and_unmet_words_are_told():
+    idx = _names("Doors/Door_Metal_Gray_A_1x1.webp", "Doors/Door_Wood_Ashen_A_1x1.webp", "Doors/Door_Wood_Dark_A_1x1.webp")
+    assert {idx.pick("iron door", "door", seed=s).name for s in range(20)} == {"Door_Metal_Gray_A_1x1.webp"}
+    wood = _names("Doors/Door_Wood_Dark_A_1x1.webp")
+    a = wood.pick("iron door", "door")
+    assert wood.unmet("iron door", a, "door") == ["iron"]
+    assert wood.unmet("wooden door", a, "door") == []
+
+
+def test_choices_on_the_casting_sheet_win(tmp_path):
+    idx = _names("Statues/Statue_Stone_Gray_A_2x2.webp", "Statues/Statue_Horse_2x2.webp", "Odd/Thing_1x1.webp", "Odd/Other_2x2.webp")
+    f = tmp_path / "picks.yaml"
+    f.write_text('prop:\n  "statue": ["p/Odd/Other_2x2.webp"]\n  "statue 1x1": ["p/Odd/Thing_1x1.webp"]\n'
+                 '  "altar": ["p/Gone.webp"]\n', encoding="utf-8")
+    notes = idx.load_casts(f)
+    assert len(notes) == 1 and "Gone" in notes[0]
+    assert idx.pick("Statue", size=(2, 2)).name == "Other_2x2.webp"
+    assert idx.pick("statue", size=(1.0, 1.0)).name == "Thing_1x1.webp"
+    assert not idx.loose("statue", idx.pick("statue")) and not idx.unmet("statue", idx.pick("statue"))
+
+
+def test_casting_sheet_lists_what_the_generators_ask_for(starter, tmp_path):
+    from mapwriter.cast import requests, write_sheet
+    asked = requests()
+    kinds = {k for k, _, _ in asked}
+    assert kinds == {"wall", "door", "window", "floor", "prop"} and len(asked) < 120
+    wants = {w for _, w, _ in asked}
+    assert {"iron door", "altar", "grey sarcophagus", "round table", "crate"} <= wants
+    page = write_sheet(starter, asked, tmp_path / "cast").read_text(encoding="utf-8")
+    assert "mapwriter-picks.yaml" in page and str(tmp_path) not in page
+    assert list((tmp_path / "cast" / "thumbs").iterdir())
+
+
+# ------------------------------------------------------------------ briefs in an installed copy
+def test_packaged_format_guide_matches_the_docs():
+    docs = (HERE.parent / "docs" / "scene-format.md").read_text(encoding="utf-8")
+    assert (HERE.parent / "src" / "mapwriter" / "scene-format.md").read_text(encoding="utf-8") == docs
+
+
+def test_template_guesses_go_by_whole_words():
+    from mapwriter.talk import CHEAT_SHEET, guess_template
+    assert guess_template("a crypt under a hill") == "crypt" and guess_template("abandoned mines") == "mine"
+    for text in ("a two-storey tower", "an innocent village", "the public baths", "a wooden bridge"):
+        assert guess_template(text) is None
+    assert "buildings:" in CHEAT_SHEET and "dungeons:" in CHEAT_SHEET
+
+
+# ------------------------------------------------------------------ inns, and the unlit version
+@pytest.mark.parametrize("w, h", [(16, 12), (22, 16), (30, 22), (16, 24)])
+def test_inns_never_lead_through_a_bedroom(w, h):
+    from mapwriter.geometry import merge_walls, reachable
+    for seed in range(4):
+        sc = parse({"name": "t", "seed": seed, "grid": {"width": w + 4, "height": h + 4},
+                    "buildings": [{"name": "Inn", "kind": "tavern", "box": [2, 2, w + 2, h + 2]}]})
+        raw = [(ax, ay, bx, by) for r in sc.rooms for (ax, ay), (bx, by) in r.edges()]
+        for bed in (r for r in sc.rooms if "room" in r.name.lower() and ("Guest" in r.name or "Bedroom" in r.name)):
+            mine = {(x, y) for x in range(w + 4) for y in range(h + 4) if bed.contains(x + 0.5, y + 0.5)}
+            shut = [o for r in sc.rooms for o in r.openings if o.kind != "window"
+                    and not any(bed.contains((o.a[0] + o.b[0]) / 2 + dx, (o.a[1] + o.b[1]) / 2 + dy)
+                                for dx, dy in ((0.4, 0), (-0.4, 0), (0, 0.4), (0, -0.4)))]
+            reach = reachable(w + 4, h + 4, merge_walls(raw, shut), (0, 0))
+            for r in sc.rooms:
+                x0, y0, x1, y1 = map(int, r.box)
+                sq = {(x, y) for x in range(x0, x1) for y in range(y0, y1) if r.contains(x + 0.5, y + 0.5)}
+                assert r is bed or sq & reach, (seed, bed.name, r.name)
+
+
+def test_unlit_version_has_no_light_painted_in(starter):
+    from mapwriter.export import uvtt_data
+    from mapwriter.render.painter import Painter
+    d = _small(lighting={"versions": ["night", "unlit"]}, lights=[{"at": [4, 4], "when": "night"}, {"at": [5, 5], "when": "day"}])
+    d["grid"]["px_per_square"] = 20
+    plan = build(parse(d), starter)
+    p = Painter(plan)
+    ims = p.paint()
+    assert ims["unlit"].tobytes() == p.cv.img.convert("RGB").tobytes() != ims["night"].tobytes()
+    data = uvtt_data(plan, None, version="unlit")
+    assert data["environment"]["baked_lighting"] is False and len(data["lights"]) == 1
