@@ -1,5 +1,7 @@
 # Scene file format (v0.5)
 
+A key that isn't in this guide is ignored, with a warning that suggests the nearest real one.
+
 A scene file is YAML. All positions and sizes are in grid squares (5 ft each). `x` runs right and `y` runs down; `[0, 0]` is the top-left corner of the map. Walls, doors and windows sit on grid lines, between squares.
 
 ## Top level
@@ -22,7 +24,7 @@ A scene file is YAML. All positions and sizes are in grid squares (5 ft each). `
 | `props` | Furniture and other things | none |
 | `lights` | Light sources (candles and lanterns in `props` add their own) | none |
 | `notes` | Numbered notes for the GM key | none |
-| `lighting` | `{ versions: [day, night], day: { ambient }, night: { ambient } }`. Extra versions such as `sunset` take an `ambient` the same way; without one they are neutral grey | day and night |
+| `lighting` | `{ versions: [day, night], day: { ambient }, night: { ambient } }`. Extra versions such as `sunset` take an `ambient` the same way; without one they are neutral grey. `unlit` is special: no light is painted in, so Foundry can do the lighting (see [Lights](#lights)) | day and night |
 
 ## Shapes
 
@@ -123,7 +125,8 @@ rooms:
 - `wall` is `north`, `south`, `east` or `west`. `at` is where the opening starts along that wall, as an absolute grid coordinate (an `x` for north and south walls, a `y` for east and west walls).
 - `width` defaults to 1 (2 for `kind: double`).
 - `label: false` leaves the room's name off the key and sketch (dungeon corridors use it).
-- `kind` can be `door`, `double`, `secret`, `window` or `arch`. A secret door is painted as plain wall but is a door in the Foundry export.
+- `kind` can be `door`, `double`, `secret`, `window` or `arch`. A secret door is painted as plain wall and is plain wall in the Foundry file too, since the format has no secret doors. The key and check images show where it is; make it a secret door in Foundry before play.
+- `open: true` paints a door standing open and lets light through it. The Foundry format has no open doors, so it arrives closed.
 - `want: iron door` picks particular art for one opening; `file:` pins an exact file.
 - For a room drawn with `shape`, give openings as `{ from: [x, y], to: [x, y] }`.
 - Rooms that touch share one wall. A door listed on either room cuts through it.
@@ -211,7 +214,7 @@ props:
 
 | Key | Meaning |
 |---|---|
-| `want` | Words describing the thing. The last word is the main noun (`round table`, `small oak tree`). Size words (`big`, `small`, `long`) prefer larger or smaller art. |
+| `want` | Words describing the thing. The last word is the main noun (`round table`, `small oak tree`), except in phrases such as `barrel of ale`, `table with candles` or `chair, overturned`, where the thing itself comes first. Size words (`big`, `small`, `long`) prefer larger or smaller art. |
 | `file` | An exact asset instead of words: its file name, path inside the pack, or full id |
 | `at` | Top-left corner of the squares it covers |
 | `centre` | Its centre point, instead of `at` |
@@ -273,6 +276,8 @@ lights:
 ```
 
 `at` is a point (use `.5` for the middle of a square). `colour` is a name (`warm`, `candle`, `fire`, `lantern`, `cool`, `moon`, `white`, `magic`, `green`, `blue`, `red`, `gold`), `#rrggbb` or `[r, g, b]`. `when` is `both`, `day` or `night`. Light is cast against the walls: walls and closed doors throw shadows, while windows, arches and open doors (`open: true` on a door) let light spill into the next room or outside. Add `room: Kitchen` to a light to keep it inside one room.
+
+The day and night versions have their light painted into the picture. In Foundry that means a torch can't show detail in a corner the night version has already darkened. For play with moving lights, use `mapwriter render --unlit` (or add `unlit` to `versions:`). It writes one more map with no light painted in, and a `.dd2vtt` with all the night's lights. Set the scene's darkness in Foundry yourself, since the importer doesn't.
 
 ## Notes
 

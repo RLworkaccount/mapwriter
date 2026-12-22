@@ -71,6 +71,6 @@ If you would rather not use a brief, this prompt works with any assistant that c
 ## Tips
 
 - `mapwriter search "words"` shows what art the index will pick, so you can choose words that match your packs.
-- `mapwriter check -v` lists every prop and the exact file it chose.
+- `mapwriter check -v` lists every prop, floor, wall and door and the exact file chosen for it.
 - Change `seed:` for a different pick of variants and auto-placed spots without changing the layout.
 - The brief lists words from your packs' file names only. It never includes your folder paths.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mapwriter"
-version = "0.1.0"
+version = "0.5.0.dev0"
 description = "Battlemaps for tabletop games from your own asset packs and a plain scene file, with Foundry VTT export."
 readme = "README.md"
 license = "MIT"
@@ -21,3 +21,6 @@ mapwriter = "mapwriter.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mapwriter = ["scene-format.md"]
